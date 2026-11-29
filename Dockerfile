@@ -39,7 +39,7 @@ RUN cargo build --release
 # glibc-dynamic ships glibc and libgcc_s.so.1, which the binary loads; nothing else is
 # copied.
 # @spec DEPLOY-TZ-002 (the image sets no TZ; the clock follows the lawn's location)
-FROM cgr.dev/chainguard/glibc-dynamic:latest@sha256:db4aee413b04fe11b03de02385e3ae184eaf5c91d92ec413daf71416561a79e8
+FROM cgr.dev/chainguard/glibc-dynamic:latest@sha256:92f18a7d6956f570a5ebe603c65a7d44ed936f25bed1e392456fbeb74a5ab53a
 
 WORKDIR /app
 
