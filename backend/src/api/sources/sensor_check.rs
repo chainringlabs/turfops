@@ -56,7 +56,7 @@ pub(super) async fn check(
             invalid("Home Assistant isn't connected yet. Enter its address and a token.")
         })?;
     let connection = HaConnection::new(held.address.as_deref().unwrap_or_default(), &held.secret)
-        .map_err(unusable)?;
+        .map_err(|why| unusable(why.of_stored_address()))?;
     let now = state.clock.now();
     let mut checked = Checked {
         value: None,
@@ -67,7 +67,11 @@ pub(super) async fn check(
         warnings: Vec::new(),
     };
     let label = input.label().to_lowercase();
-    match connection.entity(entity_id).await.map_err(unusable)? {
+    // One page request to Home Assistant at a time (WX-SRC-HA-022).
+    let turn = state.home_assistant_turn.take().await?;
+    let lookup = connection.entity(entity_id).await.map_err(unusable);
+    drop(turn);
+    match lookup? {
         Lookup::Missing => checked
             .blocking
             .push(format!("{entity_id} was not found in Home Assistant.")),

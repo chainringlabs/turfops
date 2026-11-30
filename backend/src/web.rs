@@ -1,5 +1,7 @@
 //! What the server answers outside the API: the bundled React SPA and the CORS policy.
 
+pub mod guard;
+
 use axum::response::Html;
 use axum::routing::get;
 use axum::Router;
@@ -80,4 +82,4 @@ mod cors_tests;
 #[cfg(test)]
 mod limits_tests;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

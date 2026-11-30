@@ -117,7 +117,12 @@ impl SensorReader {
         let address = held.address.as_deref().unwrap_or_default();
         let connection = match HaConnection::new(address, &held.secret) {
             Ok(connection) => connection,
-            Err(unusable) => return self.failed(pool, &mapped, unusable, now).await,
+            // @spec SETUP-CRED-005
+            Err(unusable) => {
+                return self
+                    .failed(pool, &mapped, unusable.of_stored_address(), now)
+                    .await
+            }
         };
         let mut stored = 0;
         for (sensor, source_id) in &mapped {
@@ -144,6 +149,25 @@ impl SensorReader {
         })
     }
 
+    /// A read that panicked: every mapped sensor's status says so, and the next read comes
+    /// at the usual rhythm.
+    // @spec SYNC-SCHED-026
+    pub async fn faulted(
+        &mut self,
+        pool: &PgPool,
+        today: NaiveDate,
+        said: &str,
+        now: DateTime<Utc>,
+    ) -> Result<()> {
+        self.last_attempt = Some(now);
+        self.forced = false;
+        self.announced = false;
+        for (_, source_id) in mapped(pool, today).await? {
+            fetch_state::failed(pool, source_id, PRODUCT, said, now).await?;
+        }
+        Ok(())
+    }
+
     /// Home Assistant could not be used: every sensor's status says why, and the next
     /// read waits out the failure.
     async fn failed(
@@ -156,11 +180,11 @@ impl SensorReader {
         self.failing.failed(now);
         self.announced = false;
         tracing::warn!(
-            problem = unusable.sentence(),
+            problem = %unusable.sentence(),
             "Home Assistant sensors not read"
         );
         for (_, source_id) in mapped {
-            fetch_state::failed(pool, *source_id, PRODUCT, unusable.sentence(), now).await?;
+            fetch_state::failed(pool, *source_id, PRODUCT, &unusable.sentence(), now).await?;
         }
         Ok(Read::Failed(unusable))
     }

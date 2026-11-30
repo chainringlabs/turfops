@@ -10,6 +10,7 @@ import {
 import { describeError } from "../api/errors";
 import {
 	formProblem,
+	NOTES_LIMIT,
 	plantField,
 	saveThenRestock,
 } from "../components/applications/formRules";
@@ -610,6 +611,7 @@ function ApplicationForm({
 					</label>
 					<input
 						id="app-notes"
+						maxLength={NOTES_LIMIT}
 						style={styles.input}
 						value={notes}
 						onChange={(e) => setNotes(e.target.value)}

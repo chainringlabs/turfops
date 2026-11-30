@@ -28,7 +28,10 @@ fn answer(entity_id: &str, state: &str, unit: &str, reported: DateTime<Utc>) -> 
 }
 
 /// Connects the lawn to a Home Assistant that gives these answers, in order.
-async fn connect(pool: &PgPool, answers: Vec<(u16, &'static str)>) -> UnboundedReceiver<String> {
+pub(super) async fn connect(
+    pool: &PgPool,
+    answers: Vec<(u16, &'static str)>,
+) -> UnboundedReceiver<String> {
     let (base, requests) = stub_http_sequence(answers).await;
     let held = Credential {
         address: Some(base),
@@ -40,7 +43,12 @@ async fn connect(pool: &PgPool, answers: Vec<(u16, &'static str)>) -> UnboundedR
     requests
 }
 
-async fn map(pool: &PgPool, entity: Option<&str>, input: Input, rain: Option<RainKind>) -> Sensor {
+pub(super) async fn map(
+    pool: &PgPool,
+    entity: Option<&str>,
+    input: Input,
+    rain: Option<RainKind>,
+) -> Sensor {
     let new = NewSensor {
         name: format!("My {}", input.as_str()),
         entity_id: entity.map(str::to_string),
@@ -255,7 +263,7 @@ async fn a_refused_token_fails_every_sensor_and_is_retried_after_five_then_fifte
         assert_eq!(state.last_failure, Some(at(0)));
         assert_eq!(
             state.last_error.as_deref(),
-            Some(Unusable::Refused.sentence())
+            Some(Unusable::Refused.sentence().as_ref())
         );
     }
     assert_eq!(
@@ -419,4 +427,28 @@ async fn a_schedule_pass_reads_the_sensors(pool: PgPool) {
     schedule.pass(at(0)).await.unwrap();
     let state = state_of(&pool, &sensor.source_key()).await;
     assert_eq!(state.last_success, Some(at(0)));
+}
+
+// @spec SETUP-CRED-005
+#[sqlx::test(migrations = "src/db/migrations")]
+async fn a_stored_address_that_does_not_fit_is_not_asked_and_fails_each_sensor(pool: PgPool) {
+    use crate::datasources::homeassistant::connection::STORED_ADDRESS_UNUSABLE;
+    located(&pool).await;
+    let sensor = map(&pool, Some("sensor.patio"), Input::AirTemp, None).await;
+    let (base, mut requests) =
+        stub_http_sequence(vec![(200, answer("sensor.patio", "20", "°C", at(-2)))]).await;
+    let held = Credential {
+        address: Some(base.replace("http://", "http://owner:secret@")),
+        secret: "ha-token-0123456789".into(),
+    };
+    setup_queries::store_credential(&pool, Service::HomeAssistant, &held)
+        .await
+        .unwrap();
+    let (mut schedule, _, _) = Schedule::new(pool.clone(), unreachable());
+    schedule.pass(at(0)).await.unwrap();
+
+    assert_eq!(asked(&mut requests), 0, "no request is made to it");
+    let state = state_of(&pool, &format!("sensor:{}", sensor.id)).await;
+    assert_eq!(state.last_failure, Some(at(0)));
+    assert_eq!(state.last_error.as_deref(), Some(STORED_ADDRESS_UNUSABLE));
 }

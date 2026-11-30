@@ -7,7 +7,7 @@ import {
 	STOCK_STATUS_LABELS,
 } from "../types/inventory";
 import { categoriesFor } from "../types/inventoryCompat";
-import { keepsProductLink } from "./applications/formRules";
+import { keepsProductLink, PRODUCT_NAME_LIMIT } from "./applications/formRules";
 
 const MANUAL = "manual";
 
@@ -83,6 +83,7 @@ export default function ProductPicker({
 				</label>
 				<input
 					id="app-product-name"
+					maxLength={PRODUCT_NAME_LIMIT}
 					style={inputStyle}
 					value={productName}
 					onChange={(e) => onNameChange(e.target.value)}
@@ -142,6 +143,7 @@ export default function ProductPicker({
 					</label>
 					<input
 						id="app-product-name"
+						maxLength={PRODUCT_NAME_LIMIT}
 						style={inputStyle}
 						value={productName}
 						onChange={(e) => onNameChange(e.target.value)}

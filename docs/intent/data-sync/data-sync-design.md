@@ -95,6 +95,15 @@ After each backfill fetch the task returns to the top of the list, so backfill n
 
 **One process.** The schedule assumes a single running instance. A second instance against the same database would repeat fetches; the record's upserts make that harmless but it doubles the traffic, and it is not a supported arrangement.
 
+**Faults.** A pass is a sequence of steps: rebuilding the plan, keeping the estimate, each station-list refresh, the sensor read, the forecast fetch and each record fetch. Each step runs so that a panic inside it (a parser meeting a value it cannot represent, for instance) is caught there, logged at ERROR, and counted as that step failing; the pass goes on to the next step, except that a fault while rebuilding the plan ends the pass, since nothing after it can be trusted to know what is due. What a caught fault leaves behind is what a failure of that step leaves:
+
+- A record fetch: the schedule writes the source's outcome as failed with "TurfOps hit an internal fault reading this source. The details are in the server log.", and the source is retried on the lengthening interval.
+- The sensor read: every mapped Home Assistant sensor's outcome is that same failure, and the read is next tried at its usual 5 minutes.
+- The forecast fetch: the forecast's `last_error` is that sentence, and its own retry steps (5, 15, then 60 minutes) apply.
+- The estimate or a station-list refresh: tried again on the next pass that would have run it.
+
+A pass in which any step faulted is a faulted pass. It still counts as a finished pass: the pass counter advances and a waiting `POST /environmental/refresh` is released. A step that faults on every pass therefore costs its own work and one ERROR line a pass, and every other step still runs. Nothing a source sends can end the schedule.
+
 ### What a day costs
 
 For a lawn with a soil station, steady state:
@@ -167,6 +176,7 @@ Status is one entry per source in use, in the shape the environmental views defi
 - **`ok` is the outcome of the source's most recent scheduled fetch.** The schedule already calls every source at least hourly, so no separate probe runs. A source never yet fetched is reported as pending.
 - **Backfill progress** is reported per source as the span held against the span wanted.
 - **The forecast's status** is reported beside the sources as `forecast`: the chosen provider, when the forecast held was fetched, and the owner sentence for its latest failure, or for why the provider cannot be used. The forecast has no source in the record, so it is not one of the entries.
+- **The schedule's own state** is reported on `/health` as `schedule`: `last_pass_at`, when the latest pass finished (null before the first), and `last_fault_at`, when a pass last faulted (null when none has since the start). `/health`'s `status` is `degraded` while the latest pass is a faulted one, and returns to `ok` with the first clean pass.
 - Callers: `GET /api/v1/health`, `GET /api/v1/dashboard`, the Sources page and MCP `lawn_snapshot`. All read the record's `status()` and the schedule's forecast status; none makes an outside request.
 
 ## Failure and Degradation
@@ -176,6 +186,8 @@ Status is one entry per source in use, in the shape the environmental views defi
 | A station stops reporting | Its inputs stay current for 72 h, then fall to the next basis (the estimate for soil temperature; nothing for soil moisture). `soil_stale` only if no basis is left | Automatic when it resumes |
 | The grid cannot be reached | Daily air, rain and the estimate stay current for 72 h after their last day, then are withheld | Retried on the lengthening interval |
 | The hourly analysis cannot be reached | Approximate air and humidity withheld after 3 h where no sensor or near station supplies them | As above |
+| A step of a pass faults (a panic while reading a source's response, for instance) | As that step failing: a source's inputs age out as in the rows above; `/health` is `degraded` until a clean pass | Each step's own retry |
+| The stored Home Assistant address does not fit the address rule (setup and sources) | The sensor read makes no request and records each Home Assistant sensor as failed with the sentence saying to enter the address again; inputs age out as below | Entering the address again |
 | Home Assistant unreachable or an entity not numeric | That sensor's input falls to the next basis once its age limit passes; rain keeps its last totals | Next 5-minute read |
 | The forecast provider fails | The last forecast is kept while under 6 h old | As above |
 | The database cannot be read | The previous summary for up to 5 minutes, then empty weather fields | Next request |
@@ -193,6 +205,7 @@ Status is one entry per source in use, in the shape the environmental views defi
 
 | Decision | Chosen | Alternatives Considered | Rationale |
 |---|---|---|---|
+| A panic during a pass | Caught per step and recorded as that step failing | Let the task end; abort the process | The schedule is one task for the life of the process, so a panic that escaped would stop every source until a restart with nothing on any page saying so. Recording it against the source uses the retry and status paths a failure already has. |
 | When to fetch | A background schedule on each source's own rhythm | Fetch inside the request that needs the data; fetch on a single fixed interval | HLD decision: the models need an unbroken record, a first page after a quiet spell must not wait on downloads, and the owner's sensors need a history between visits. |
 | Where the schedule runs | A task inside the application process | A separate ingester container; cron calling an endpoint | HLD: an installation is the app and its database. A second container or an external scheduler is one more thing a new owner must run. |
 | Order of work | Sensors, forecast, current hourly, current daily, then backfill newest first, re-checking after each backfill request | Finish the backfill first; run everything in parallel | A first run backfills for minutes; today's conditions and this season's days should appear in the first of them. Parallel fetches would break one-at-a-time per host. |

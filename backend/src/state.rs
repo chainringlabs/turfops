@@ -48,6 +48,8 @@ pub struct AppState {
     /// Present while `/api/v1/sensor-readings` is mounted: held for the length of each
     /// request, so they are taken one at a time, and what has been logged about them.
     pub sensor_readings: Option<Arc<tokio::sync::Mutex<PostedLog>>>,
+    /// The turn a page's Home Assistant request takes, so they run one at a time.
+    pub home_assistant_turn: crate::datasources::homeassistant::turn::PageTurn,
 }
 
 impl AppState {
@@ -108,6 +110,7 @@ impl AppState {
             weather_waker: None,
             weather: None,
             sensor_readings: None,
+            home_assistant_turn: Default::default(),
         }
     }
 }

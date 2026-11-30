@@ -37,9 +37,10 @@ Design: [setup-sources-design.md](setup-sources-design.md). Prefix `SETUP`. Face
 
 - [x] **SETUP-HA-001**: The sensors step shall let the owner enter a Home Assistant address and access token and test them, reporting on success the name and version of the Home Assistant that answered and how many numeric sensor entities it has.
 - [x] **SETUP-HA-002**: While a Home Assistant connection is stored, the sensors step shall show it as connected with a way to change it, and go directly to the entity list.
-- [x] **SETUP-HA-003**: The system shall accept a Home Assistant address only when its scheme is `http` or `https`.
+- [x] **SETUP-HA-003**: If a Home Assistant address sent to be tested or stored does not fit the address rule (WX-SRC-HA-015 to WX-SRC-HA-017), then the system shall answer 400, storing and requesting nothing: with "Enter only the address Home Assistant answers at, like http://homeassistant.local:8123, with no user name, password or anything after a ? or #." when it carries a user name, password, query or fragment, and otherwise with "That address can't be used for Home Assistant."
 - [x] **SETUP-HA-004**: The sensors step shall offer to save a Home Assistant address and token only after a test of that same address and token has answered.
 - [x] **SETUP-HA-005**: The sensors step shall let the owner forget the stored Home Assistant connection after a confirmation saying that its sensors stop being read and that their mappings and history are kept.
+- [x] **SETUP-HA-006**: If a Home Assistant connection test is answered with a redirect to another scheme, host or port (WX-SRC-HA-021), then the system shall report "Home Assistant answered with a redirect to <origin>. Enter that address instead." and shall not offer to save the address tested.
 
 ## Mapping sensors
 
@@ -57,6 +58,9 @@ Design: [setup-sources-design.md](setup-sources-design.md). Prefix `SETUP`. Face
 - [x] **SETUP-MAP-012**: If the owner maps or renames a sensor to a name that another mapped sensor has, ignoring letter case and surrounding space, then the system shall refuse with a conflict naming that sensor; a sensor the mapping replaces (SETUP-MAP-007) does not count.
 - [x] **SETUP-MAP-013**: The sensors step shall list the mapped sensors with their input and way in, and shall unmap one when the owner asks, without a confirmation.
 - [x] **SETUP-MAP-014**: The request the step shows for a sensor that is not in Home Assistant shall be addressed to this server and shall stand `$SENSOR_TOKEN` for the token, never the token itself.
+- [x] **SETUP-MAP-015**: If the owner maps or renames a sensor to a name longer than 200 characters, then the system shall answer 400 with "The sensor name can be at most 200 characters." and change nothing.
+- [x] **SETUP-MAP-016**: When a sensor is unmapped or replaced while the weather record holds nothing for its source (no reading and no hourly or daily row), the system shall delete that source in the same transaction as the unmapping, and shall keep the sensor's own row.
+- [x] **SETUP-MAP-017**: The forms that name a sensor (mapping a Home Assistant entity, adding a posted sensor) shall not let the owner type more than 200 characters into the name.
 
 ## The Sources page
 
@@ -97,6 +101,8 @@ Design: [setup-sources-design.md](setup-sources-design.md). Prefix `SETUP`. Face
 - [x] **SETUP-CRED-002**: When the server starts and no Home Assistant connection has ever been stored, the system shall store `HA_URL` and `HA_TOKEN` as the connection when both are set; when no OpenWeatherMap key has ever been stored, it shall store `OWM_API_KEY` when set; it shall read those variables at no other time, and a connection or key the owner has forgotten shall not be restored from them.
 - [x] **SETUP-CRED-003**: When the owner forgets a connection, the system shall delete its stored address and secret.
 - [x] **SETUP-CRED-004**: The Sources page shall state that a credential entered in the app is stored in the application database and is therefore contained in backups of it.
+- [x] **SETUP-CRED-005**: While the stored Home Assistant address does not fit the address rule (WX-SRC-HA-015 to WX-SRC-HA-017), the system shall make no request to it, `GET /api/v1/sources/home-assistant` shall report the connection as set without returning the address, and the status of its sensors shall be "The stored Home Assistant address can't be used. Enter it again in Setup."
+- [x] **SETUP-CRED-006**: If `HA_URL` does not fit the address rule when the server would copy it (SETUP-CRED-002), then the system shall store no connection and log a warning naming the setting.
 
 ## Failures
 

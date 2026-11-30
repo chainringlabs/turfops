@@ -206,3 +206,19 @@ fn a_reminder_needs_nothing_from_the_shelf_and_states_no_amount() {
         }
     }
 }
+
+// @spec APP-FOLLOW-009
+#[test]
+fn a_date_the_calendar_cannot_add_to_gives_no_reminder_and_stops_nothing() {
+    let mut far_future = app(Some(1), None, Some(NaiveDate::MAX));
+    far_future.application_date = NaiveDate::MAX;
+    // Another kind of work, so it is not the re-application of the third entry.
+    far_future.application_type = ApplicationType::Fertilizer;
+    let mut far_past = app(Some(2), None, Some(NaiveDate::MIN));
+    far_past.application_date = NaiveDate::MIN;
+    let log = [far_future, far_past, app(Some(3), None, Some(d(5, 15)))];
+    let plants = HashMap::new();
+    let found = reminders(&log, &plants, d(5, 15));
+    let ids: Vec<&str> = found.iter().map(|r| r.id.as_str()).collect();
+    assert_eq!(ids, vec!["application_followup_3"]);
+}

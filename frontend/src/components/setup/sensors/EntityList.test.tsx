@@ -136,6 +136,18 @@ describe("the entity list", () => {
 
 // @spec SETUP-MAP-002, SETUP-MAP-003, SETUP-MAP-004
 describe("mapping an entity", () => {
+	// @spec SETUP-MAP-017
+	it("stops the sensor's name at 200 characters", async () => {
+		const user = userEvent.setup();
+		render(<EntityList version={0} onMapped={vi.fn()} />);
+		const shade = (await screen.findAllByRole("listitem"))[1];
+		await user.click(within(shade).getByRole("button", { name: "Map" }));
+		expect(within(shade).getByLabelText("Name")).toHaveAttribute(
+			"maxLength",
+			"200",
+		);
+	});
+
 	it("opens in place with the entity's name and its suggested input, then checks it", async () => {
 		const user = userEvent.setup();
 		render(<EntityList version={0} onMapped={vi.fn()} />);

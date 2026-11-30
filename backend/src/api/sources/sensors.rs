@@ -138,6 +138,9 @@ fn entity_is_free(
     }
 }
 
+/// The longest name a sensor may have.
+pub const NAME_LIMIT: usize = 200;
+
 /// Maps a sensor to an input.
 // @spec SETUP-API-009, SETUP-MAP-005, SETUP-MAP-007, SETUP-MAP-008, SETUP-MAP-010, SETUP-API-010
 // @spec SETUP-MAP-012
@@ -149,6 +152,8 @@ pub async fn post_sensor(
     if name.is_empty() {
         return Err(invalid("Give the sensor a name."));
     }
+    // @spec SETUP-MAP-015
+    crate::api::limits::text("The sensor name", name, NAME_LIMIT)?;
     let (input, rain_kind) = mapping(&request.input, request.rain_kind.as_deref())?;
     let entity_id = request
         .entity_id
@@ -207,6 +212,8 @@ pub async fn put_sensor(
     if name.is_empty() {
         return Err(invalid("Give the sensor a name."));
     }
+    // @spec SETUP-MAP-015
+    crate::api::limits::text("The sensor name", name, NAME_LIMIT)?;
     let (input, rain_kind) = mapping(&request.input, request.rain_kind.as_deref())?;
     let mapped = setup_queries::sensors(&state.pool).await?;
     name_is_free(mapped.iter().filter(|sensor| sensor.id != id), name)?;

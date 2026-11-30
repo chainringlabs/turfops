@@ -45,7 +45,7 @@ The basis plan the weather record would build for this point, counting the senso
 
 ### 3. Your sensors (optional)
 
-**Connect Home Assistant.** Address and a long-lived access token, then Test, which makes one real request and reports what answered and how many sensor entities it has. Save stores the connection, and is offered only once a Test of the same address and token has answered, so a mistyped token is never stored. When a connection is already stored, the step shows it as connected, with Change, and goes straight to the list. Forget removes the stored connection after a confirmation saying that its sensors stop being read; their mappings and history are kept.
+**Connect Home Assistant.** Address and a long-lived access token, then Test, which makes one real request and reports what answered and how many sensor entities it has. The address is where Home Assistant answers and nothing more (weather sources gives the rule): one with a user name or password, a query or a fragment, or one that points at a link-local address, is refused by Test and by Save with a sentence saying what to change. Save stores the connection, and is offered only once a Test of the same address and token has answered, so a mistyped token is never stored. When a connection is already stored, the step shows it as connected, with Change, and goes straight to the list. Forget removes the stored connection after a confirmation saying that its sensors stop being read; their mappings and history are kept.
 
 **Pick and map.** Numeric sensor entities are listed with friendly name, current value, unit and last update; those whose device class is temperature, humidity, moisture or precipitation come first, and a search box filters the rest. Map opens a form under the entity: the name (the friendly name to start with), the input (the suggestion to start with), and for rain whether it is a counter or an amount.
 
@@ -65,7 +65,7 @@ Soil depth is chosen from the record's five depths; the owner picks the one near
 
 **Mapped sensors.** The step lists the sensors mapped, each with its input and way in, and Unmap. Unmapping keeps the sensor's history, so it asks for no confirmation. Replacing a mapped sensor is confirmed in the step itself, naming both sensors.
 
-**Rules.** One sensor per input: mapping a second to the same input replaces the first after a confirmation naming both. One entity maps to one input. No two mapped sensors share a name, letter case and surrounding space aside, because a posted reading names its sensor; a sensor being replaced gives up its name to the one replacing it. Unmapping returns the input to its station or estimate and keeps the sensor's history.
+**Rules.** One sensor per input: mapping a second to the same input replaces the first after a confirmation naming both. One entity maps to one input. No two mapped sensors share a name, letter case and surrounding space aside, because a posted reading names its sensor; a sensor being replaced gives up its name to the one replacing it. A name is at most 200 characters, and the forms stop there; a longer name already stored is shown as it is and must be shortened when the sensor is next renamed. Unmapping returns the input to its station or estimate and keeps the sensor's history. A sensor that is unmapped or replaced while the record holds nothing for its source (no reading and no hourly or daily row) has no history to keep, and its source is removed in the same transaction as the unmapping, so sources of sensors that never reported do not accumulate. The sensor's own row stays: that a sensor was ever mapped is what stops `HA_TEMPERATURE_ENTITY` and `HA_HUMIDITY_ENTITY` from being mapped again on a restart.
 
 ### 4. Your lawn
 
@@ -124,7 +124,7 @@ The location is a field of the lawn profile (applications). Setup saves it throu
 
 **After any write** that changes what the record should use (a pin, a mapping, the provider, the Home Assistant connection) the record rebuilds its basis plan and the fetch schedule is woken, before the response.
 
-**Errors** are owner sentences: an address that does not answer ("Home Assistant did not answer at that address"), a token it refuses ("Home Assistant refused the token"), a place search that fails ("Place search is unavailable; enter coordinates instead"), a pin on a station that does not report the input.
+**Errors** are owner sentences: an address that does not answer ("Home Assistant did not answer at that address"), a token it refuses ("Home Assistant refused the token"), an address that is not just an address ("Enter only the address Home Assistant answers at, like http://homeassistant.local:8123, with no user name, password or anything after a ? or #."), one that may not be asked ("That address can't be used for Home Assistant."), an instance that redirects elsewhere ("Home Assistant answered with a redirect to https://…. Enter that address instead."), one already busy with another page's request (weather sources), a sensor name over its limit ("The sensor name can be at most 200 characters."), a place search that fails ("Place search is unavailable; enter coordinates instead"), a pin on a station that does not report the input.
 
 ## Storage
 
@@ -137,7 +137,9 @@ The location is a field of the lawn profile (applications). Setup saves it throu
 
 **Credentials are write-only.** A secret is accepted by a PUT, used by its client, and never returned by any endpoint, written to a log, or included in an error. Reads report only that one is set. Forgetting a connection deletes its address and secret.
 
-**One source.** The stored row is the only connection the app uses. `HA_URL` and `HA_TOKEN` together, and `OWM_API_KEY`, are copied into it on a start that finds no row for that service, and are not read again; forgetting a connection in the app is not undone by a restart: forgetting deletes the address and the secret and keeps the emptied row, which is the mark that the service was once set.
+**One source.** The stored row is the only connection the app uses. `HA_URL` and `HA_TOKEN` together, and `OWM_API_KEY`, are copied into it on a start that finds no row for that service, and are not read again; forgetting a connection in the app is not undone by a restart: forgetting deletes the address and the secret and keeps the emptied row, which is the mark that the service was once set. `HA_URL` is held to the same rule as an address entered in the app: one that does not fit is not copied, no row is made, and each startup logs a warning naming the setting until it is corrected or removed.
+
+**A stored address that does not fit the rule** is not used. The connection reads as set with no address returned, its sensors' status (set by the schedule's sensor read, as a failed read) and the Sources page say "The stored Home Assistant address can't be used. Enter it again in Setup.", and no request is made to it.
 
 **First run.** `HA_TEMPERATURE_ENTITY` and `HA_HUMIDITY_ENTITY`, when set and no sensor is mapped, become mappings to air temperature and humidity.
 
@@ -148,6 +150,9 @@ The location is a field of the lawn profile (applications). Setup saves it throu
 | Place search unavailable (the service fails, the network is down, or the request times out) | The step says so in the one sentence, whatever the cause; coordinates can still be typed |
 | Home Assistant does not answer or refuses the token | The Test result says which; nothing is saved by Test |
 | Home Assistant connection lost after sensors are mapped | The mappings stay; the sensors' inputs fall to the next basis after data sync's age limit; the Sources page shows the failure |
+| The stored Home Assistant address does not fit the address rule | No request is made; the sensors' inputs fall to the next basis; the Sources page says to enter the address again |
+| Home Assistant sends more than the cap | As not answering: "Home Assistant did not answer at that address" |
+| Home Assistant redirects to another origin | Not followed; the sentence names the origin to enter instead |
 | An entity disappears from Home Assistant | Its sensor's row in the sources table says it was not found in Home Assistant and offers Unmap and Remap |
 | A network's station list is not loaded yet | The preview or station list loads every network's list the catalog holds no station of first: setup runs before the lawn has a location for the schedule to act on. If one cannot be loaded, step 2 shows the station network's outage sentence and offers to try again; a failed save offers nothing extra, since Save is the way to try it again |
 | No stations within 150 miles for a pin | The list is empty and says so; the estimate remains |
@@ -173,8 +178,8 @@ The location is a field of the lawn profile (applications). Setup saves it throu
 
 ### Deferred
 
-1. **The app has no login.** Anyone who can reach it can change the location, repoint Home Assistant or replace a token. They cannot read a stored secret. This is the app's existing exposure, widened by what can now be changed.
-2. **The Home Assistant address is fetched by the server.** An owner-entered address is the intended use; the same field lets anyone with access make the app request an address on its network. Only `http` and `https` are accepted.
+1. **The app has no login.** Anyone who can reach it can change the location, repoint Home Assistant or replace a token. They cannot read a stored secret.
+2. **The Home Assistant address is fetched by the server.** With no login, anyone with access can have the server ask a host and port of their choosing whether it is Home Assistant, and learn whether something answered. The address rule limits that to paths ending in the client's three and keeps it off link-local addresses; closing it needs a login.
 3. **Uncalibrated soil-moisture probes.** The check compares units, not calibration; a raw percentage will be accepted and drive irrigation advice.
 4. **Home Assistant areas** are not shown in the entity list; the states API does not carry them.
 5. **No bulk import** of mappings for an owner with many probes.

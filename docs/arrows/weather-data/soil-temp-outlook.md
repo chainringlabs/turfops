@@ -4,7 +4,7 @@ Soil-Temperature Outlook — leaf segment `WX-OUTLOOK` under the `weather-data` 
 
 ## Status
 
-**OK** — audited 2026-11-28 (git SHA `92f4d75`): all 25 active specs implemented, each cited in code and by a test.
+**OK** — audited 2026-11-30 (git SHA `25c4011`): all 25 active specs implemented, each cited in code and by a test.
 
 ## References
 

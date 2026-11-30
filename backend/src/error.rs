@@ -93,6 +93,11 @@ fn outage_message(source: Source, outage: &Outage) -> String {
             "TurfOps doesn't know where your lawn is yet, so weather, timing and disease \
              information are unavailable. Set the location in Setup."
         }
+        // @spec WX-SRC-HA-022
+        (OwnerSensors, Busy) => {
+            "Home Assistant is busy with another request. Try again in a moment."
+        }
+        (OwnerSensors, _) => "Home Assistant did not answer at that address.",
         (WeatherRecord, _) => {
             "The stored weather can't be read right now, so weather, timing and disease \
              information are unavailable. Try again in a few minutes."
@@ -198,6 +203,8 @@ pub enum Source {
     SoilOutlook,
     /// The stored weather for the lawn, as a whole.
     WeatherRecord,
+    /// The owner's Home Assistant, asked on behalf of a page.
+    OwnerSensors,
     /// A measured station network (USCRN, SCAN).
     SoilStation(Network),
     /// One of the daily air-temperature and rain grids (PRISM, NRCC).
@@ -217,6 +224,8 @@ pub enum Outage {
     Down(String),
     /// It answered, but there is too little data to work with.
     NotEnoughData,
+    /// It is answering another request and this one has waited long enough.
+    Busy,
     /// The lawn has no location, so there is no weather to speak of.
     LocationNotSet,
     /// The first-run download of past years has not finished.

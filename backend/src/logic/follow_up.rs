@@ -24,7 +24,9 @@ fn follow_up_completed(
     follow_up: NaiveDate,
     applications: &[Application],
 ) -> bool {
-    let lead_in = follow_up - chrono::Duration::days(LEAD_DAYS);
+    let Some(lead_in) = follow_up.checked_sub_signed(chrono::Duration::days(LEAD_DAYS)) else {
+        return false;
+    };
     applications.iter().any(|other| {
         other.id != app.id
             && other.application_type == app.application_type
@@ -42,7 +44,7 @@ fn severity_for(today: NaiveDate, follow_up: NaiveDate) -> Severity {
     }
 }
 
-// @spec APP-FOLLOW-001, APP-FOLLOW-002, APP-FOLLOW-004, APP-FOLLOW-005, APP-FOLLOW-006, APP-FOLLOW-007
+// @spec APP-FOLLOW-001, APP-FOLLOW-002, APP-FOLLOW-004, APP-FOLLOW-005, APP-FOLLOW-006, APP-FOLLOW-007, APP-FOLLOW-009
 pub fn generate_follow_up_recommendations(
     applications: &[Application],
     plants_by_id: &HashMap<i64, &Plant>,
@@ -58,8 +60,13 @@ pub fn generate_follow_up_recommendations(
             continue;
         };
 
-        let lead_in = follow_up - chrono::Duration::days(LEAD_DAYS);
-        let stale_after = follow_up + chrono::Duration::days(STALE_DAYS);
+        // A date the calendar cannot add to gives no reminder (APP-FOLLOW-009).
+        let (Some(lead_in), Some(stale_after)) = (
+            follow_up.checked_sub_signed(chrono::Duration::days(LEAD_DAYS)),
+            follow_up.checked_add_signed(chrono::Duration::days(STALE_DAYS)),
+        ) else {
+            continue;
+        };
         if today < lead_in || today > stale_after {
             continue;
         }

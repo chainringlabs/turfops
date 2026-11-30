@@ -13,8 +13,8 @@ pub use apply::{apply, Applied};
 // `credential_ever_stored` is read by the tests of forgetting and importing.
 #[allow(unused_imports)]
 pub use credentials::{
-    credential, credential_ever_stored, forget_credential, import_once, store_credential,
-    Credential, Service,
+    credential, credential_ever_stored, forget_credential, import_once, seed_refusal,
+    store_credential, Credential, Service,
 };
 
 /// How a sensor's readings reach TurfOps.
@@ -165,16 +165,33 @@ pub async fn any_sensor_ever(pool: &PgPool) -> Result<bool> {
         .await?)
 }
 
-/// Unmaps a sensor, keeping it and the readings stored under it. Returns whether a
-/// mapped sensor had that id.
-// @spec SETUP-MAP-009
+/// Unmaps a sensor, keeping it and the readings stored under it. Where the record holds
+/// nothing for it (no reading, no hourly or daily row) there is no history to keep, and
+/// its source is removed in the same transaction; the sensor's own row stays as the mark
+/// that a sensor was once mapped. Returns whether a mapped sensor had that id.
+// @spec SETUP-MAP-009, SETUP-MAP-016
 pub async fn unmap_sensor(pool: &PgPool, id: i64) -> Result<bool> {
+    let mut tx = pool.begin().await?;
     let done =
         sqlx::query("UPDATE sensor SET unmapped_at = NOW() WHERE id = $1 AND unmapped_at IS NULL")
             .bind(id)
-            .execute(pool)
+            .execute(&mut *tx)
             .await?;
-    Ok(done.rows_affected() > 0)
+    if done.rows_affected() == 0 {
+        return Ok(false);
+    }
+    let key = format!("sensor:{id}");
+    sqlx::query(
+        "DELETE FROM weather_source s WHERE s.key = $1 \
+           AND NOT EXISTS (SELECT 1 FROM weather_sensor_reading r WHERE r.source_id = s.id) \
+           AND NOT EXISTS (SELECT 1 FROM weather_hourly h WHERE h.source_id = s.id) \
+           AND NOT EXISTS (SELECT 1 FROM weather_daily d WHERE d.source_id = s.id)",
+    )
+    .bind(&key)
+    .execute(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    Ok(true)
 }
 
 /// Each pinned input with its station's catalog row.

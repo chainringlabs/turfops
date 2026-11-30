@@ -9,6 +9,7 @@ pub mod health;
 pub mod historical;
 pub mod inventory;
 pub mod json_errors;
+pub mod limits;
 pub mod nitrogen_budget;
 pub mod plants;
 pub mod products;

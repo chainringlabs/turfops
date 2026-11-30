@@ -1,3 +1,4 @@
+pub mod body;
 #[allow(dead_code)]
 pub mod cadence;
 pub mod homeassistant;

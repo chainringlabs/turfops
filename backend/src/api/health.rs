@@ -15,6 +15,8 @@ pub struct HealthResponse {
     pub sources: Vec<SourceStatusView>,
     /// The forecast's status; empty while the database does not answer.
     pub forecast: Option<ForecastStatus>,
+    /// The fetch schedule's own state.
+    pub schedule: crate::logic::weather_sync::schedule::ScheduleState,
     /// `enabled` when `/mcp` is mounted (MCP_TOKEN set), else `disabled`.
     pub mcp: &'static str,
 }
@@ -40,12 +42,21 @@ pub async fn health_check(State(state): State<AppState>) -> Json<HealthResponse>
         (Vec::new(), None)
     };
 
+    let schedule = state
+        .weather_waker
+        .as_ref()
+        .map(|waker| waker.schedule_state())
+        .unwrap_or_default();
+    // @spec DEPLOY-HEALTH-002
+    let healthy = db_ok && !schedule.latest_faulted;
+
     Json(HealthResponse {
-        status: if db_ok { "ok" } else { "degraded" }.to_string(),
+        status: if healthy { "ok" } else { "degraded" }.to_string(),
         version: env!("CARGO_PKG_VERSION").to_string(),
         database: db_ok,
         sources,
         forecast,
+        schedule,
         mcp: if state.mcp_enabled {
             "enabled"
         } else {

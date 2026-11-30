@@ -1,6 +1,7 @@
 //! Checks on an application create or update request that need no database.
 
 use super::CreateApplicationRequest;
+use crate::api::limits;
 use crate::error::TurfOpsError;
 use crate::models::{Application, ApplicationScope, ApplicationType, LogScope};
 use chrono::NaiveDate;
@@ -14,7 +15,7 @@ pub(super) struct Validated {
 }
 
 /// Check a create or update request's type, dates and plant link.
-// @spec APP-API-004, APP-API-009, APP-API-010, APP-LOG-012
+// @spec APP-API-004, APP-API-009, APP-API-010, APP-LOG-012, APP-API-013, APP-API-014
 pub(super) fn validate(
     req: &CreateApplicationRequest,
     existing: Option<&Application>,
@@ -33,6 +34,9 @@ pub(super) fn validate(
                 req.application_date
             ))
         })?;
+
+    // @spec APP-API-013
+    limits::date("The date", application_date)?;
 
     // An entry whose plant was deleted keeps its type without a plant (APP-LOG-012).
     let deleted_plants_entry = existing.is_some_and(|e| {
@@ -56,6 +60,14 @@ pub(super) fn validate(
 
     check_amounts(req)?;
 
+    // @spec APP-API-014
+    if let Some(name) = &req.product_name {
+        limits::text("The product name", name, super::PRODUCT_NAME_LIMIT)?;
+    }
+    if let Some(notes) = &req.notes {
+        limits::text("The notes", notes, super::NOTES_LIMIT)?;
+    }
+
     let follow_up_date = req
         .follow_up_date
         .as_deref()
@@ -70,6 +82,7 @@ pub(super) fn validate(
         .transpose()?;
 
     if let Some(fu) = follow_up_date {
+        limits::date("The follow-up date", fu)?;
         if fu < application_date {
             return Err(TurfOpsError::InvalidData(
                 "The follow-up date must be on or after the application date.".into(),

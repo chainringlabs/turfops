@@ -4,7 +4,7 @@ Web UI — leaf segment `UI` under the root HLD.
 
 ## Status
 
-**OK** — audited 2026-11-28 (git SHA `92f4d75`): all 65 active specs implemented, each cited in code and by a test.
+**OK** — audited 2026-11-30 (git SHA `25c4011`): all 65 active specs implemented, each cited in code and by a test.
 
 ## References
 
@@ -47,7 +47,6 @@ Web UI — leaf segment `UI` under the root HLD.
 - [frontend/src/pages/Timing.test.tsx](../../frontend/src/pages/Timing.test.tsx)
 - [frontend/src/pages/pageErrors.test.tsx](../../frontend/src/pages/pageErrors.test.tsx)
 - [frontend/src/test/setup.test.tsx](../../frontend/src/test/setup.test.tsx)
-- [frontend/src/test/setup.ts](../../frontend/src/test/setup.ts)
 - [frontend/src/types/mirror.test.ts](../../frontend/src/types/mirror.test.ts)
 - [frontend/src/types/statusPalette.test.ts](../../frontend/src/types/statusPalette.test.ts)
 - [frontend/src/utils/dates.test.ts](../../frontend/src/utils/dates.test.ts)
@@ -83,6 +82,7 @@ Web UI — leaf segment `UI` under the root HLD.
 - [frontend/src/pages/Environmental.tsx](../../frontend/src/pages/Environmental.tsx)
 - [frontend/src/pages/SoilTests.tsx](../../frontend/src/pages/SoilTests.tsx)
 - [frontend/src/pages/Timing.tsx](../../frontend/src/pages/Timing.tsx)
+- [frontend/src/test/setup.ts](../../frontend/src/test/setup.ts)
 - [frontend/src/types/disease.ts](../../frontend/src/types/disease.ts)
 - [frontend/src/types/index.ts](../../frontend/src/types/index.ts)
 - [frontend/src/types/inventory.ts](../../frontend/src/types/inventory.ts)

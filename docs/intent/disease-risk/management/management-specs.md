@@ -41,7 +41,7 @@ Design: [management-design.md](management-design.md). Parent: [disease-risk](../
 
 ## Resolving logged fungicides and rotation
 
-- [x] **DIS-MGMT-FRAC-001**: The system shall resolve a logged fungicide's classes as the application's recorded FRAC classes when any are recorded, otherwise every class its product name matches (case-insensitive) in the curated product table, premixes yielding each class they contain.
+- [x] **DIS-MGMT-FRAC-001**: The system shall resolve a logged fungicide's classes as the application's recorded FRAC classes when any are recorded, otherwise every class its product name matches (case-insensitive) in the curated product table, premixes yielding each class they contain; a class that appears more than once shall be resolved once.
 - [x] **DIS-MGMT-FRAC-002**: The system shall create one fungicide record per resolved class, so a premix protects and counts toward rotation for each class it contains.
 - [x] **DIS-MGMT-FRAC-003**: If a logged fungicide resolves to no class, then the system shall give it no protection and no rotation credit.
 - [x] **DIS-MGMT-FRAC-004**: When this calendar year's lawn fungicides include two or more consecutive applications of the same single-site class, the system shall add a rotation warning to the plan notes; with three or more applications and no such streak, a note to track FRAC classes.

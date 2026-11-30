@@ -3,6 +3,7 @@ import { checkSensor, mapSensor } from "../../../api/client";
 import { ApiError, describeError } from "../../../api/errors";
 import { sharedStyles } from "../../../styles/shared";
 import type { Checked, EntityView } from "../../../types/sensors";
+import { SENSOR_NAME_LIMIT } from "../../../types/sensors";
 import { checkLine, choiceFor, INPUT_CHOICES, mappingOf } from "../sensors";
 import { setupStyles as styles } from "../styles";
 
@@ -66,6 +67,7 @@ export default function MapForm({ entity, onMapped, onCancel }: MapFormProps) {
 					<span style={styles.label}>Name</span>
 					<input
 						style={styles.input}
+						maxLength={SENSOR_NAME_LIMIT}
 						value={name}
 						onChange={(e) => setName(e.target.value)}
 					/>

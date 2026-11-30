@@ -32,3 +32,7 @@ Thumbs.db
 
 # Added by ggshield
 .cache_ggshield
+
+# Security scan results and browser-automation scratch (local only)
+*_VULNHUNT_RESULTS_*/
+.playwright-mcp/

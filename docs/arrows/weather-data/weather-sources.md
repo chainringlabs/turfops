@@ -4,7 +4,7 @@ Weather Sources — leaf segment `WX-SRC` under the `weather-data` sub-HLD.
 
 ## Status
 
-**OK** — audited 2026-11-28 (git SHA `92f4d75`): all 80 active specs implemented; 77 cited by a test, 80 cited in code.
+**OK** — audited 2026-11-30 (git SHA `25c4011`): all 91 active specs implemented; 88 cited by a test, 91 cited in code.
 
 ## References
 
@@ -16,7 +16,7 @@ Weather Sources — leaf segment `WX-SRC` under the `weather-data` sub-HLD.
 - [docs/intent/weather-data/weather-sources/weather-sources-design.md](../../intent/weather-data/weather-sources/weather-sources-design.md)
 
 ### EARS
-- [docs/intent/weather-data/weather-sources/weather-sources-specs.md](../../intent/weather-data/weather-sources/weather-sources-specs.md) (80 specs, prefix `WX-SRC`)
+- [docs/intent/weather-data/weather-sources/weather-sources-specs.md](../../intent/weather-data/weather-sources/weather-sources-specs.md) (91 specs, prefix `WX-SRC`)
 
 ### Related docs
 - [docs/plans/standalone-weather-sources.md](../../plans/standalone-weather-sources.md)
@@ -24,8 +24,11 @@ Weather Sources — leaf segment `WX-SRC` under the `weather-data` sub-HLD.
 ### Tests
 - [backend/src/api/sensor_readings/config_tests.rs](../../../backend/src/api/sensor_readings/config_tests.rs)
 - [backend/src/api/sensor_readings/db_tests.rs](../../../backend/src/api/sensor_readings/db_tests.rs)
+- [backend/src/api/sources/home_assistant_db_tests.rs](../../../backend/src/api/sources/home_assistant_db_tests.rs)
 - [backend/src/api/sources/write_db_tests.rs](../../../backend/src/api/sources/write_db_tests.rs)
+- [backend/src/datasources/body/tests.rs](../../../backend/src/datasources/body/tests.rs)
 - [backend/src/datasources/grid/tests.rs](../../../backend/src/datasources/grid/tests.rs)
+- [backend/src/datasources/homeassistant/connection_address_tests.rs](../../../backend/src/datasources/homeassistant/connection_address_tests.rs)
 - [backend/src/datasources/homeassistant/connection_tests.rs](../../../backend/src/datasources/homeassistant/connection_tests.rs)
 - [backend/src/datasources/nws/tests.rs](../../../backend/src/datasources/nws/tests.rs)
 - [backend/src/datasources/open_meteo/forecast_tests.rs](../../../backend/src/datasources/open_meteo/forecast_tests.rs)
@@ -34,6 +37,7 @@ Weather Sources — leaf segment `WX-SRC` under the `weather-data` sub-HLD.
 - [backend/src/datasources/openweathermap/fetch_tests.rs](../../../backend/src/datasources/openweathermap/fetch_tests.rs)
 - [backend/src/datasources/openweathermap/norm_tests.rs](../../../backend/src/datasources/openweathermap/norm_tests.rs)
 - [backend/src/datasources/openweathermap/tests.rs](../../../backend/src/datasources/openweathermap/tests.rs)
+- [backend/src/datasources/outside/safety_tests.rs](../../../backend/src/datasources/outside/safety_tests.rs)
 - [backend/src/datasources/outside/tests.rs](../../../backend/src/datasources/outside/tests.rs)
 - [backend/src/datasources/scan/tests.rs](../../../backend/src/datasources/scan/tests.rs)
 - [backend/src/datasources/sensor_units_tests.rs](../../../backend/src/datasources/sensor_units_tests.rs)
@@ -49,15 +53,18 @@ Weather Sources — leaf segment `WX-SRC` under the `weather-data` sub-HLD.
 - [backend/src/models/forecast/daily_tests.rs](../../../backend/src/models/forecast/daily_tests.rs)
 - [backend/src/models/forecast/day_tests.rs](../../../backend/src/models/forecast/day_tests.rs)
 - [backend/src/models/forecast/tests.rs](../../../backend/src/models/forecast/tests.rs)
-- Inline `#[cfg(test)]` modules citing this prefix: `backend/src/error.rs`, `backend/src/models/environmental.rs`
+- Inline `#[cfg(test)]` modules citing this prefix: `backend/src/datasources/homeassistant/turn.rs`, `backend/src/error.rs`, `backend/src/models/environmental.rs`
 
 ### Code
 - [backend/src/api/sensor_readings.rs](../../../backend/src/api/sensor_readings.rs)
 - [backend/src/api/sensor_readings/take.rs](../../../backend/src/api/sensor_readings/take.rs)
+- [backend/src/api/sources/home_assistant.rs](../../../backend/src/api/sources/home_assistant.rs)
 - [backend/src/api/sources/write.rs](../../../backend/src/api/sources/write.rs)
+- [backend/src/datasources/body.rs](../../../backend/src/datasources/body.rs)
 - [backend/src/datasources/cadence.rs](../../../backend/src/datasources/cadence.rs)
 - [backend/src/datasources/grid.rs](../../../backend/src/datasources/grid.rs)
 - [backend/src/datasources/homeassistant/connection.rs](../../../backend/src/datasources/homeassistant/connection.rs)
+- [backend/src/datasources/homeassistant/turn.rs](../../../backend/src/datasources/homeassistant/turn.rs)
 - [backend/src/datasources/nws.rs](../../../backend/src/datasources/nws.rs)
 - [backend/src/datasources/nws/parse.rs](../../../backend/src/datasources/nws/parse.rs)
 - [backend/src/datasources/open_meteo.rs](../../../backend/src/datasources/open_meteo.rs)
@@ -113,22 +120,22 @@ Derived from the spec file and a `@spec` scan; regenerate, don't hand-edit.
 | Facet | Spec IDs | Implemented | Deferred | Gaps | `@spec` in code | `@spec` in tests |
 |---|---|---|---|---|---|---|
 | NORM | WX-SRC-NORM-001 – WX-SRC-NORM-004 | 4 | 0 | 0 | 4 | 4 |
-| REQ | WX-SRC-REQ-001 – WX-SRC-REQ-006 | 6 | 0 | 0 | 6 | 6 |
+| REQ | WX-SRC-REQ-001 – WX-SRC-REQ-009 | 9 | 0 | 0 | 9 | 9 |
 | CAD | WX-SRC-CAD-001 – WX-SRC-CAD-002 | 2 | 0 | 0 | 2 | 2 |
 | USCRN | WX-SRC-USCRN-001 – WX-SRC-USCRN-006 | 6 | 0 | 0 | 6 | 6 |
 | SCAN | WX-SRC-SCAN-001 – WX-SRC-SCAN-003 | 3 | 0 | 0 | 3 | 3 |
 | GRID | WX-SRC-GRID-001 – WX-SRC-GRID-003 | 3 | 0 | 0 | 3 | 3 |
 | OM | WX-SRC-OM-001 – WX-SRC-OM-004 | 4 | 0 | 0 | 4 | 4 |
-| HA | WX-SRC-HA-001 – WX-SRC-HA-014 | 14 | 0 | 0 | 14 | 14 |
+| HA | WX-SRC-HA-001 – WX-SRC-HA-022 | 22 | 0 | 0 | 22 | 22 |
 | POST | WX-SRC-POST-001 – WX-SRC-POST-015 | 15 | 0 | 0 | 15 | 15 |
 | FC | WX-SRC-FC-001 – WX-SRC-FC-010 | 10 | 0 | 0 | 10 | 10 |
 | OWM | WX-SRC-OWM-001 – WX-SRC-OWM-006 | 6 | 0 | 0 | 6 | 6 |
 | MODEL | WX-SRC-MODEL-003 – WX-SRC-MODEL-004 | 2 | 0 | 0 | 2 | 1 |
 | CFG | WX-SRC-CFG-002 – WX-SRC-CFG-004 | 3 | 0 | 0 | 3 | 1 |
 | ERR | WX-SRC-ERR-001 – WX-SRC-ERR-002 | 2 | 0 | 0 | 2 | 2 |
-| **Total** | | **80** | **0** | **0** | **80** | **77** |
+| **Total** | | **91** | **0** | **0** | **91** | **88** |
 
-**Summary:** 80 of 80 active specs implemented; 0 deferred; 77 implemented specs cited by a test, 3 not.
+**Summary:** 91 of 91 active specs implemented; 0 deferred; 88 implemented specs cited by a test, 3 not.
 
 ## Key Findings
 

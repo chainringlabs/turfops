@@ -173,14 +173,22 @@ pub fn frac_class_for_product(name: &str) -> Option<FracClass> {
 /// whatever the product name resolves to. Empty = unknown, and an unknown fungicide earns
 /// no protection and no rotation credit.
 pub fn classes_of(app: &Application) -> Vec<FracClass> {
-    match &app.frac_classes {
+    let resolved = match &app.frac_classes {
         Some(recorded) if !recorded.is_empty() => recorded.clone(),
         _ => app
             .product_name
             .as_deref()
             .map(frac_classes_for_product)
             .unwrap_or_default(),
+    };
+    // Each class once, however often a stored row repeats it.
+    let mut once: Vec<FracClass> = Vec::new();
+    for class in resolved {
+        if !once.contains(&class) {
+            once.push(class);
+        }
     }
+    once
 }
 
 mod rotation;

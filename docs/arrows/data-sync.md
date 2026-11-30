@@ -4,7 +4,7 @@ Data Sync — leaf segment `SYNC` under the root HLD.
 
 ## Status
 
-**OK** — audited 2026-11-28 (git SHA `92f4d75`): all 50 active specs implemented; 47 cited by a test, 49 cited in code.
+**OK** — audited 2026-11-30 (git SHA `25c4011`): all 57 active specs implemented; 54 cited by a test, 56 cited in code.
 
 ## References
 
@@ -15,7 +15,7 @@ Data Sync — leaf segment `SYNC` under the root HLD.
 - [docs/intent/data-sync/data-sync-design.md](../intent/data-sync/data-sync-design.md)
 
 ### EARS
-- [docs/intent/data-sync/data-sync-specs.md](../intent/data-sync/data-sync-specs.md) (50 specs, prefix `SYNC`)
+- [docs/intent/data-sync/data-sync-specs.md](../intent/data-sync/data-sync-specs.md) (57 specs, prefix `SYNC`)
 
 ### Tests
 - [backend/src/api/health/db_tests.rs](../../backend/src/api/health/db_tests.rs)
@@ -37,6 +37,8 @@ Data Sync — leaf segment `SYNC` under the root HLD.
 - [backend/src/logic/weather_sync/forecast_tests.rs](../../backend/src/logic/weather_sync/forecast_tests.rs)
 - [backend/src/logic/weather_sync/order_tests.rs](../../backend/src/logic/weather_sync/order_tests.rs)
 - [backend/src/logic/weather_sync/schedule_db_tests.rs](../../backend/src/logic/weather_sync/schedule_db_tests.rs)
+- [backend/src/logic/weather_sync/schedule_fault_db_tests.rs](../../backend/src/logic/weather_sync/schedule_fault_db_tests.rs)
+- [backend/src/logic/weather_sync/schedule_fault_tests.rs](../../backend/src/logic/weather_sync/schedule_fault_tests.rs)
 - [backend/src/logic/weather_sync/sensor_read_db_tests.rs](../../backend/src/logic/weather_sync/sensor_read_db_tests.rs)
 - [backend/src/logic/weather_sync/sensor_reading_tests.rs](../../backend/src/logic/weather_sync/sensor_reading_tests.rs)
 - [backend/src/mcp/tools/snapshot_db_tests.rs](../../backend/src/mcp/tools/snapshot_db_tests.rs)
@@ -49,6 +51,7 @@ Data Sync — leaf segment `SYNC` under the root HLD.
 - [backend/src/api/sources/write.rs](../../backend/src/api/sources/write.rs)
 - [backend/src/api/timing.rs](../../backend/src/api/timing.rs)
 - [backend/src/api/timing/memo.rs](../../backend/src/api/timing/memo.rs)
+- [backend/src/contain.rs](../../backend/src/contain.rs)
 - [backend/src/db/weather_queries/lawn.rs](../../backend/src/db/weather_queries/lawn.rs)
 - [backend/src/logic/data_sync.rs](../../backend/src/logic/data_sync.rs)
 - [backend/src/logic/data_sync/assemble.rs](../../backend/src/logic/data_sync/assemble.rs)
@@ -87,16 +90,16 @@ Derived from the spec file and a `@spec` scan; regenerate, don't hand-edit.
 
 | Facet | Spec IDs | Implemented | Deferred | Gaps | `@spec` in code | `@spec` in tests |
 |---|---|---|---|---|---|---|
-| SCHED | SYNC-SCHED-001 – SYNC-SCHED-023 | 23 | 0 | 0 | 22 | 22 |
+| SCHED | SYNC-SCHED-001 – SYNC-SCHED-030 | 30 | 0 | 0 | 29 | 29 |
 | REFRESH | SYNC-REFRESH-007 – SYNC-REFRESH-009 | 2 | 0 | 0 | 2 | 1 |
 | MERGE | SYNC-MERGE-003 – SYNC-MERGE-011 | 7 | 0 | 0 | 7 | 7 |
 | AGE | SYNC-AGE-001 – SYNC-AGE-004 | 4 | 0 | 0 | 4 | 4 |
 | FAIL | SYNC-FAIL-001 – SYNC-FAIL-011 | 5 | 0 | 0 | 5 | 4 |
 | CONN | SYNC-CONN-001 – SYNC-CONN-008 | 7 | 0 | 0 | 7 | 7 |
 | MEMO | SYNC-MEMO-001 – SYNC-MEMO-002 | 2 | 0 | 0 | 2 | 2 |
-| **Total** | | **50** | **0** | **0** | **49** | **47** |
+| **Total** | | **57** | **0** | **0** | **56** | **54** |
 
-**Summary:** 50 of 50 active specs implemented; 0 deferred; 47 implemented specs cited by a test, 3 not.
+**Summary:** 57 of 57 active specs implemented; 0 deferred; 54 implemented specs cited by a test, 3 not.
 
 ## Key Findings
 
@@ -109,8 +112,8 @@ Derived from the spec file and a `@spec` scan; regenerate, don't hand-edit.
 - None.
 
 ### Should Fix
-- Add a test citing SYNC-SCHED-012, SYNC-REFRESH-007, SYNC-FAIL-001.
 - Annotate the code behind SYNC-SCHED-012.
+- Add a test citing SYNC-SCHED-012, SYNC-REFRESH-007, SYNC-FAIL-001.
 
 ### Nice to Have
 - None.

@@ -1,6 +1,6 @@
 # Deployment, Configuration & Operations — EARS Specs
 
-Design: [deployment-design.md](deployment-design.md). Prefix `DEPLOY`. Facets: `IMAGE` (the Docker image), `COMPOSE` (the example Compose stack), `CONFIG` (environment configuration surface), `TZ` (the one "today" clock), `START` (startup sequence and migrations), `HTTP` (router assembly, middleware and the HTTP error contract), `HEALTH` (the health endpoint), `LOG` (logging and secret hygiene), `CI` (CI, release and supply chain).
+Design: [deployment-design.md](deployment-design.md). Prefix `DEPLOY`. Facets: `IMAGE` (the Docker image), `COMPOSE` (the example Compose stack), `CONFIG` (environment configuration surface), `TZ` (the one "today" clock), `START` (startup sequence and migrations), `HTTP` (router assembly, middleware and the HTTP error contract), `GUARD` (the request guard: response headers, fault containment, allowed host names, same-origin writes), `HEALTH` (the health endpoint), `LOG` (logging and secret hygiene), `CI` (CI, release and supply chain).
 
 "Credential" below means any of `DATABASE_PASSWORD` / `DB_PASSWORD`, `HA_TOKEN`, `OWM_API_KEY`, `OPENROUTER_API_KEY`, `MCP_TOKEN` and `SENSOR_TOKEN`, and any credential stored in the app. Which Home Assistant connection and forecast key the clients use is specified by Weather sources (`WX-SRC-CFG-002`, `WX-SRC-CFG-003`); how they are stored and imported, by Setup and sources (`SETUP-CRED-*`).
 
@@ -46,6 +46,7 @@ Design: [deployment-design.md](deployment-design.md). Prefix `DEPLOY`. Facets: `
 - [x] **DEPLOY-CONFIG-015**: When the backend starts with `DATALAKE_ROOT`, `WEATHER_SILVER_PATH`, `WEATHER_GOLD_PATH`, `NOAA_STATION_WBANNO` or `HA_TEMPERATURE_UNIT` set, it shall log one line for each naming it and saying it no longer has any effect, and shall start.
 - [x] **DEPLOY-CONFIG-016**: The backend shall read `HA_URL`, `HA_TOKEN` and `OWM_API_KEY` only to seed the app's stored settings on a first run (SETUP-CRED-002), and no environment variable shall override a location, source, sensor, provider or credential stored in the app.
 - [x] **DEPLOY-CONFIG-017**: When the backend starts with `OWM_ENABLED`, `OWM_LATITUDE` or `OWM_LONGITUDE` set, it shall log one line for each naming it and saying it no longer has any effect because the forecast is fetched from the provider chosen in the app for the lawn's location, shall take nothing from it, and shall start.
+- [x] **DEPLOY-CONFIG-018**: The backend shall read `ALLOWED_HOSTS` as a comma-separated list of host names with no scheme or port, compared without regard to letter case; an empty value shall add no name, `*` shall allow every host name and log a warning, and an entry that is not a host name shall be ignored with a warning naming the setting.
 
 ## Timezone ("today")
 
@@ -79,11 +80,30 @@ Design: [deployment-design.md](deployment-design.md). Prefix `DEPLOY`. Facets: `
 - [x] **DEPLOY-HTTP-011**: If an API write violates a unique index other than the application-log duplicate guards (`applications_unique_turf` / `applications_unique_plant`), then the backend shall answer 409 with a generic plain-language message that the record conflicts with one that already exists, never the duplicate-application text.
 - [x] **DEPLOY-HTTP-012**: When a weather contract cannot answer because the lawn has no location, the backend shall answer 503 with "TurfOps doesn't know where your lawn is yet, so weather, timing and disease information are unavailable. Set the location in Setup." and `reason` `location_not_set`
 - [x] **DEPLOY-HTTP-013**: When a weather contract cannot answer because history is still loading, the backend shall answer 503 with a sentence giving the years held and wanted and saying that current conditions and the forecast are already available.
+- [x] **DEPLOY-HTTP-014**: If a request's text field is longer, counted in characters after trimming, than the limit its owning spec states, then the backend shall answer 400 with a sentence naming the field as the form shows it and the limit, and shall store nothing.
+- [x] **DEPLOY-HTTP-015**: If a request date that its owning spec places under the date window is before 2000-01-01 or after 2100-12-31, then the backend shall answer 400 with "The <field as the form shows it> must be between 2000 and 2100." and shall store nothing.
+
+## Request guard
+
+"Unsafe method" means `POST`, `PUT`, `PATCH` or `DELETE`. "The token-guarded endpoints" are the paths `/mcp` and `/api/v1/sensor-readings` exactly, not paths that begin with them. "The allowed origin" is `CORS_ALLOWED_ORIGIN`, or `http://localhost:<SERVER_PORT>` when it is unset.
+
+- [x] **DEPLOY-GUARD-001**: The backend shall send `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` and `Content-Security-Policy: frame-ancestors 'none'` on every response, including a response of the SPA, a refusal by the request guard and a 500 after a handler panic.
+- [x] **DEPLOY-GUARD-002**: If the handling of a request panics, then the backend shall log the panic's message with the request's method and path at ERROR, answer that request 500 with the server-error sentence of DEPLOY-HTTP-008 (as JSON `{"error"}` under `/api/v1` and `/mcp`), and go on serving other requests.
+- [x] **DEPLOY-GUARD-003**: The backend shall take a request's host from its `Host` header (the authority of an HTTP/2 request) without the port, read as a URI authority and compared without regard to letter case or one trailing dot, and shall accept it when it is an IPv4 or bracketed IPv6 address, `localhost`, a non-empty name with no dot, a name ending in `.local`, `.home.arpa`, `.internal` or `.localhost`, or a name allowed by `ALLOWED_HOSTS` (DEPLOY-CONFIG-018).
+- [x] **DEPLOY-GUARD-004**: If a request to anything but the token-guarded endpoints has a host DEPLOY-GUARD-003 does not accept, no host, an empty host, more than one `Host` header, a host with a user name, or an absolute-form request target naming a different host, then the backend shall answer 403 before any route runs with "TurfOps isn't set up to answer at this address. Add its host name to ALLOWED_HOSTS and restart.", as JSON `{"error"}` under `/api/v1` and as plain text elsewhere.
+- [x] **DEPLOY-GUARD-005**: When the backend refuses a host name it has not refused in the last hour, it shall log the name at WARN, quoted and cut to 100 characters, for at most 20 distinct names in an hour.
+- [x] **DEPLOY-GUARD-006**: The request guard shall not read `X-Forwarded-Host` or `Forwarded` when deciding a request's host.
+- [x] **DEPLOY-GUARD-007**: If a request with an unsafe method to anything but the token-guarded endpoints carries `Sec-Fetch-Site: cross-site` or `Sec-Fetch-Site: same-site` and its `Origin` is not the allowed origin, then the backend shall answer 403 with "This request came from another site and was refused." before any route runs.
+- [x] **DEPLOY-GUARD-008**: If a request with an unsafe method to anything but the token-guarded endpoints carries no `Sec-Fetch-Site`, and its `Origin` is `null`, or is an origin that is not the allowed origin, whose host and port (a missing port being its scheme's default) differ from the request's `Host` and whose host is not a name listed in `ALLOWED_HOSTS` (`*` there does not count), then the backend shall answer 403 with the sentence of DEPLOY-GUARD-007 before any route runs.
+- [x] **DEPLOY-GUARD-009**: Where `CORS_ALLOWED_ORIGIN` is `*`, the request guard shall accept an unsafe-method request from every origin.
+- [x] **DEPLOY-GUARD-010**: The request guard shall accept an unsafe-method request that carries neither `Origin` nor `Sec-Fetch-Site`, and one whose `Sec-Fetch-Site` is `same-origin` or `none`.
+- [x] **DEPLOY-GUARD-011**: The request guard shall apply no check of the origin to a `GET`, `HEAD` or `OPTIONS` request.
+- [x] **DEPLOY-GUARD-012**: The request guard shall apply neither the host check (DEPLOY-GUARD-004) nor the origin checks (DEPLOY-GUARD-007, DEPLOY-GUARD-008) to the token-guarded endpoints.
 
 ## Health endpoint
 
-- [x] **DEPLOY-HEALTH-001**: `GET /api/v1/health` shall always answer 200 with `{status, version, database, sources, forecast, mcp}`.
-- [x] **DEPLOY-HEALTH-002**: When `GET /api/v1/health` is called, the backend shall report `database` true when `SELECT 1` succeeds within 2 s, and `status` `ok` when it does, otherwise `degraded`.
+- [x] **DEPLOY-HEALTH-001**: `GET /api/v1/health` shall always answer 200 with `{status, version, database, sources, forecast, schedule, mcp}`, `schedule` being the fetch schedule's own state (SYNC-SCHED-030).
+- [x] **DEPLOY-HEALTH-002**: When `GET /api/v1/health` is called, the backend shall report `database` true when `SELECT 1` succeeds within 2 s, and `status` `ok` when it does and the fetch schedule's latest finished pass was not a faulted one (SYNC-SCHED-029), otherwise `degraded`.
 - [x] **DEPLOY-HEALTH-003**: `GET /api/v1/health` shall report `sources` as data sync's source status and `forecast` as its forecast status (SYNC-CONN-003), `mcp` as `enabled` or `disabled` by whether `/mcp` is mounted, and `version` as the backend crate version.
 
 ## Logging

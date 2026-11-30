@@ -90,6 +90,10 @@ services:
 
       # Only needed when the SPA is served from another origin (e.g. the Vite dev server)
       CORS_ALLOWED_ORIGIN: ${CORS_ALLOWED_ORIGIN:-}
+      # Host names TurfOps answers for beside IP addresses, localhost, single-label
+      # names and .local / .home.arpa / .internal names: set it when you reach TurfOps
+      # by a real domain (comma-separated, no scheme or port).
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-}
 
       # Static files
       STATIC_DIR: /app/static

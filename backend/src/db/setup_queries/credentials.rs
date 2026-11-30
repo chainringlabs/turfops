@@ -95,6 +95,24 @@ pub async fn forget_credential(pool: &PgPool, service: Service) -> Result<()> {
 /// for its service: a first run imports them, and a connection the owner has changed or
 /// forgotten since is left as the owner left it. Returns which were imported.
 // @spec SETUP-CRED-002
+/// Why `HA_URL` cannot be imported, as the startup warning says it; `None` when it can.
+// @spec SETUP-CRED-006
+pub fn seed_refusal(address: &str) -> Option<String> {
+    use crate::datasources::homeassistant::connection::{normalised, Unusable};
+    let why = match normalised(address) {
+        Ok(_) => return None,
+        Err(Unusable::NotJustAnAddress) => {
+            "carries a user name, a password or something after a ? or #"
+        }
+        Err(_) => "isn't an address Home Assistant can be asked at",
+    };
+    // The value itself may hold a password, so it is not repeated.
+    Some(format!(
+        "HA_URL {why}; the Home Assistant connection was not imported. Correct it, or enter \
+         the connection in Setup."
+    ))
+}
+
 pub async fn import_once(
     pool: &PgPool,
     home_assistant: Option<(&str, &str)>,
@@ -117,6 +135,11 @@ pub async fn import_once(
             continue;
         };
         if credential_ever_stored(pool, service).await? {
+            continue;
+        }
+        // @spec SETUP-CRED-006
+        if let Some(warning) = address.and_then(seed_refusal) {
+            tracing::warn!("{warning}");
             continue;
         }
         let held = Credential {

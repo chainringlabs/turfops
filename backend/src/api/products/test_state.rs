@@ -37,6 +37,7 @@ fn config() -> Config {
             host: "127.0.0.1".into(),
             port: 0,
             cors_allowed_origin: None,
+            allowed_hosts: Default::default(),
         },
         database: DatabaseConfig {
             host: String::new(),

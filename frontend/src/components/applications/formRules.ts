@@ -80,3 +80,8 @@ export async function saveThenRestock(
 		return { stockError: e };
 	}
 }
+
+/** The longest product name and notes the log accepts (the server's limits). */
+// @spec APP-FORM-012
+export const PRODUCT_NAME_LIMIT = 200;
+export const NOTES_LIMIT = 5000;

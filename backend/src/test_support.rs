@@ -153,3 +153,49 @@ pub fn keep_tracing_interest_shared() {
     static SECOND: std::sync::OnceLock<tracing::Dispatch> = std::sync::OnceLock::new();
     SECOND.get_or_init(|| tracing::Dispatch::new(tracing::subscriber::NoSubscriber::default()));
 }
+
+/// A stub that answers one connection per entry of `answers` with exactly those bytes
+/// (status line, headers and body as written), then stops. Hands back each request as sent.
+pub async fn stub_http_script(
+    answers: Vec<Vec<u8>>,
+) -> (String, tokio::sync::mpsc::UnboundedReceiver<String>) {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let (seen, requests) = tokio::sync::mpsc::unbounded_channel();
+    tokio::spawn(async move {
+        for answer in answers {
+            let Ok((mut socket, _)) = listener.accept().await else {
+                return;
+            };
+            let mut buf = vec![0u8; 64 * 1024];
+            let read = socket.read(&mut buf).await.unwrap_or(0);
+            let _ = seen.send(String::from_utf8_lossy(&buf[..read]).into_owned());
+            // The client may hang up once it has seen enough.
+            let _ = socket.write_all(&answer).await;
+            let _ = socket.shutdown().await;
+        }
+    });
+    (format!("http://{addr}"), requests)
+}
+
+/// A redirect to `location`, as `stub_http_script` sends it.
+pub fn redirect_to(location: &str) -> Vec<u8> {
+    format!("HTTP/1.1 302 Found\r\nLocation: {location}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+        .into_bytes()
+}
+
+/// A 200 with `body`, declaring its length or (`declared: false`) ending when the
+/// connection closes.
+pub fn ok_with(body: &[u8], declared: bool) -> Vec<u8> {
+    let length = if declared {
+        format!("Content-Length: {}\r\n", body.len())
+    } else {
+        String::new()
+    };
+    let mut answer = format!(
+        "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n{length}Connection: close\r\n\r\n"
+    )
+    .into_bytes();
+    answer.extend_from_slice(body);
+    answer
+}

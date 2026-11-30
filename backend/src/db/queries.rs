@@ -108,6 +108,10 @@ pub async fn update_lawn_profile(pool: &PgPool, profile: &LawnProfile) -> Result
 
 // Application Queries
 
+// Every read of the log returns its dates inside the date window (APP-LOG-013): the column
+// list brings a stored date outside it to the nearest day inside, while sorting and range
+// filters go by the stored date.
+// @spec APP-LOG-013
 pub async fn get_applications_for_profile(
     pool: &PgPool,
     profile_id: i64,
@@ -115,10 +119,14 @@ pub async fn get_applications_for_profile(
     offset: i64,
 ) -> Result<Vec<Application>> {
     let rows = sqlx::query_as::<_, ApplicationRow>(
-        r#"SELECT id, lawn_profile_id, application_type, product_name, application_date,
+        r#"SELECT id, lawn_profile_id, application_type, product_name,
+           LEAST(GREATEST(application_date, DATE '2000-01-01'), DATE '2100-12-31') AS application_date,
            rate_per_1000sqft, coverage_sqft, notes, nitrogen_pct, phosphorus_pct, potassium_pct,
-           plant_id, plant_name, follow_up_date, frac_classes, product_id, created_at
-           FROM applications WHERE lawn_profile_id = $1 ORDER BY application_date DESC
+           plant_id, plant_name,
+           CASE WHEN follow_up_date IS NOT NULL THEN
+             LEAST(GREATEST(follow_up_date, DATE '2000-01-01'), DATE '2100-12-31') END AS follow_up_date,
+           frac_classes, product_id, created_at
+           FROM applications WHERE lawn_profile_id = $1 ORDER BY applications.application_date DESC
            LIMIT $2 OFFSET $3"#,
     )
     .bind(profile_id)
@@ -141,14 +149,18 @@ pub async fn get_applications_page(
     offset: i64,
 ) -> Result<Vec<Application>> {
     let rows = sqlx::query_as::<_, ApplicationRow>(
-        r#"SELECT id, lawn_profile_id, application_type, product_name, application_date,
+        r#"SELECT id, lawn_profile_id, application_type, product_name,
+           LEAST(GREATEST(application_date, DATE '2000-01-01'), DATE '2100-12-31') AS application_date,
            rate_per_1000sqft, coverage_sqft, notes, nitrogen_pct, phosphorus_pct, potassium_pct,
-           plant_id, plant_name, follow_up_date, frac_classes, product_id, created_at
+           plant_id, plant_name,
+           CASE WHEN follow_up_date IS NOT NULL THEN
+             LEAST(GREATEST(follow_up_date, DATE '2000-01-01'), DATE '2100-12-31') END AS follow_up_date,
+           frac_classes, product_id, created_at
            FROM applications
            WHERE lawn_profile_id = $1 AND ($2::text IS NULL OR application_type = $2)
              AND ($5::text IS NULL
                   OR ($5 = 'turf') = (plant_id IS NULL AND plant_name IS NULL))
-           ORDER BY application_date DESC, id DESC
+           ORDER BY applications.application_date DESC, id DESC
            LIMIT $3 OFFSET $4"#,
     )
     .bind(profile_id)
@@ -174,13 +186,17 @@ pub async fn get_applications_for_profile_in_range(
     end_date: NaiveDate,
 ) -> Result<Vec<Application>> {
     let rows = sqlx::query_as::<_, ApplicationRow>(
-        r#"SELECT id, lawn_profile_id, application_type, product_name, application_date,
+        r#"SELECT id, lawn_profile_id, application_type, product_name,
+           LEAST(GREATEST(application_date, DATE '2000-01-01'), DATE '2100-12-31') AS application_date,
            rate_per_1000sqft, coverage_sqft, notes, nitrogen_pct, phosphorus_pct, potassium_pct,
-           plant_id, plant_name, follow_up_date, frac_classes, product_id, created_at
+           plant_id, plant_name,
+           CASE WHEN follow_up_date IS NOT NULL THEN
+             LEAST(GREATEST(follow_up_date, DATE '2000-01-01'), DATE '2100-12-31') END AS follow_up_date,
+           frac_classes, product_id, created_at
            FROM applications
            WHERE lawn_profile_id = $1
              AND application_date >= $2 AND application_date < $3
-           ORDER BY application_date DESC"#,
+           ORDER BY applications.application_date DESC"#,
     )
     .bind(profile_id)
     .bind(start_date)
@@ -203,14 +219,18 @@ pub async fn get_applications_in_range_page(
     limit: i64,
 ) -> Result<Vec<Application>> {
     let rows = sqlx::query_as::<_, ApplicationRow>(
-        r#"SELECT id, lawn_profile_id, application_type, product_name, application_date,
+        r#"SELECT id, lawn_profile_id, application_type, product_name,
+           LEAST(GREATEST(application_date, DATE '2000-01-01'), DATE '2100-12-31') AS application_date,
            rate_per_1000sqft, coverage_sqft, notes, nitrogen_pct, phosphorus_pct, potassium_pct,
-           plant_id, plant_name, follow_up_date, frac_classes, product_id, created_at
+           plant_id, plant_name,
+           CASE WHEN follow_up_date IS NOT NULL THEN
+             LEAST(GREATEST(follow_up_date, DATE '2000-01-01'), DATE '2100-12-31') END AS follow_up_date,
+           frac_classes, product_id, created_at
            FROM applications
            WHERE lawn_profile_id = $1
              AND application_date >= $2 AND application_date < $3
              AND ($4::text IS NULL OR application_type = $4)
-           ORDER BY application_date DESC, id DESC
+           ORDER BY applications.application_date DESC, id DESC
            LIMIT $5"#,
     )
     .bind(profile_id)
@@ -233,16 +253,20 @@ pub async fn get_applications_or_follow_ups_in_range(
     end_date: NaiveDate,
 ) -> Result<Vec<Application>> {
     let rows = sqlx::query_as::<_, ApplicationRow>(
-        r#"SELECT id, lawn_profile_id, application_type, product_name, application_date,
+        r#"SELECT id, lawn_profile_id, application_type, product_name,
+           LEAST(GREATEST(application_date, DATE '2000-01-01'), DATE '2100-12-31') AS application_date,
            rate_per_1000sqft, coverage_sqft, notes, nitrogen_pct, phosphorus_pct, potassium_pct,
-           plant_id, plant_name, follow_up_date, frac_classes, product_id, created_at
+           plant_id, plant_name,
+           CASE WHEN follow_up_date IS NOT NULL THEN
+             LEAST(GREATEST(follow_up_date, DATE '2000-01-01'), DATE '2100-12-31') END AS follow_up_date,
+           frac_classes, product_id, created_at
            FROM applications
            WHERE lawn_profile_id = $1
              AND (
                (application_date >= $2 AND application_date < $3)
                OR (follow_up_date >= $2 AND follow_up_date < $3)
              )
-           ORDER BY application_date DESC"#,
+           ORDER BY applications.application_date DESC"#,
     )
     .bind(profile_id)
     .bind(start_date)
@@ -333,9 +357,13 @@ pub async fn update_application(pool: &PgPool, app: &Application) -> Result<u64>
 
 pub async fn get_application_by_id(pool: &PgPool, id: i64) -> Result<Option<Application>> {
     let row = sqlx::query_as::<_, ApplicationRow>(
-        r#"SELECT id, lawn_profile_id, application_type, product_name, application_date,
+        r#"SELECT id, lawn_profile_id, application_type, product_name,
+           LEAST(GREATEST(application_date, DATE '2000-01-01'), DATE '2100-12-31') AS application_date,
                   rate_per_1000sqft, coverage_sqft, notes, nitrogen_pct, phosphorus_pct, potassium_pct,
-                  plant_id, plant_name, follow_up_date, frac_classes, product_id, created_at
+                  plant_id, plant_name,
+           CASE WHEN follow_up_date IS NOT NULL THEN
+             LEAST(GREATEST(follow_up_date, DATE '2000-01-01'), DATE '2100-12-31') END AS follow_up_date,
+           frac_classes, product_id, created_at
            FROM applications WHERE id = $1"#,
     )
     .bind(id)

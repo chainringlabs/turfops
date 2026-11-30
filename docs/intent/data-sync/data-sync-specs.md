@@ -29,6 +29,13 @@ Design: [data-sync-design.md](data-sync-design.md). Prefix `SYNC`. Facets: `SCHE
 - [x] **SYNC-SCHED-021**: The schedule shall log at INFO the first forecast fetched after a start, after a failed forecast fetch or after a change of provider, naming the provider and the days it covers, and every other forecast fetched at DEBUG.
 - [x] **SYNC-SCHED-022**: If a forecast fetch fails, then the schedule shall log the provider's detail, keep the forecast held, set the forecast status's failure to the owner sentence for the forecast being unavailable, and try the forecast again after 5 minutes, then after 15 minutes, then once an hour until a fetch succeeds.
 - [x] **SYNC-SCHED-023**: If the chosen provider needs a key and none is stored, then the schedule shall make no forecast request and shall set the forecast status's failure to a sentence naming the provider and saying it needs its key.
+- [x] **SYNC-SCHED-024**: If a step of a schedule pass (rebuilding the plan, keeping the estimate, a station-list refresh, the sensor read, the forecast fetch, a record fetch) panics, then the schedule shall catch the panic, log it at ERROR naming the step, and go on to the pass's next step, except that a panic while rebuilding the plan shall end that pass.
+- [x] **SYNC-SCHED-025**: If a record fetch panics, then the schedule shall write that source's outcome as a failure with "TurfOps hit an internal fault reading this source. The details are in the server log." and shall retry the source on the lengthening interval of a failed fetch.
+- [x] **SYNC-SCHED-026**: If the sensor read panics, then the schedule shall write the failure sentence of SYNC-SCHED-025 as the outcome of every mapped Home Assistant sensor and shall next read the sensors at their usual 5 minutes.
+- [x] **SYNC-SCHED-027**: If the forecast fetch panics, then the schedule shall set the forecast status's failure to the sentence of SYNC-SCHED-025, keep the forecast held, and retry on the forecast's own steps of 5, 15, then 60 minutes.
+- [x] **SYNC-SCHED-028**: If keeping the estimate or a station-list refresh panics, then the schedule shall try that step again on the next pass that would have run it.
+- [x] **SYNC-SCHED-029**: The schedule shall count a pass in which any step panicked as a faulted pass and as a finished one: it shall advance the pass count and release a refresh request waiting on the pass (SYNC-SCHED-009), and shall start the next pass after the usual rest.
+- [x] **SYNC-SCHED-030**: The schedule shall report its own state as `last_pass_at`, when its latest pass finished (null before the first), and `last_fault_at`, when a pass last faulted (null when none has since the server started).
 
 ## Startup and the clock
 

@@ -21,9 +21,17 @@ pub async fn resolve(
     };
     let product = product_queries::get_product(&state.pool, id).await?;
     let product = check_link(product, lawn_profile_id, id, application_type)?;
+    // A name copied from the shelf is cut to the log's limit (APP-LINK-005).
+    // @spec APP-LINK-005
     let name = product_name
         .filter(|n| !n.trim().is_empty())
-        .unwrap_or(product.name);
+        .unwrap_or_else(|| {
+            product
+                .name
+                .chars()
+                .take(super::PRODUCT_NAME_LIMIT)
+                .collect()
+        });
     Ok((Some(id), Some(name)))
 }
 

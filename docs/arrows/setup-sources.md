@@ -4,7 +4,7 @@ Setup and Sources — leaf segment `SETUP` under the root HLD.
 
 ## Status
 
-**OK** — audited 2026-11-28 (git SHA `92f4d75`): all 74 active specs implemented, each cited in code and by a test.
+**OK** — audited 2026-11-30 (git SHA `25c4011`): all 80 active specs implemented, each cited in code and by a test.
 
 ## References
 
@@ -15,7 +15,7 @@ Setup and Sources — leaf segment `SETUP` under the root HLD.
 - [docs/intent/setup-sources/setup-sources-design.md](../intent/setup-sources/setup-sources-design.md)
 
 ### EARS
-- [docs/intent/setup-sources/setup-sources-specs.md](../intent/setup-sources/setup-sources-specs.md) (74 specs, prefix `SETUP`)
+- [docs/intent/setup-sources/setup-sources-specs.md](../intent/setup-sources/setup-sources-specs.md) (80 specs, prefix `SETUP`)
 
 ### Tests
 - [backend/src/api/sensor_readings/db_tests.rs](../../backend/src/api/sensor_readings/db_tests.rs)
@@ -31,6 +31,7 @@ Setup and Sources — leaf segment `SETUP` under the root HLD.
 - [backend/src/datasources/homeassistant/connection_tests.rs](../../backend/src/datasources/homeassistant/connection_tests.rs)
 - [backend/src/db/setup_db_tests.rs](../../backend/src/db/setup_db_tests.rs)
 - [backend/src/logic/soil_estimate/scores_tests.rs](../../backend/src/logic/soil_estimate/scores_tests.rs)
+- [backend/src/logic/weather_sync/sensor_read_db_tests.rs](../../backend/src/logic/weather_sync/sensor_read_db_tests.rs)
 - [frontend/src/components/SetupNotice.test.tsx](../../frontend/src/components/SetupNotice.test.tsx)
 - [frontend/src/components/setup/FoundStep.test.tsx](../../frontend/src/components/setup/FoundStep.test.tsx)
 - [frontend/src/components/setup/HistoryStep.test.tsx](../../frontend/src/components/setup/HistoryStep.test.tsx)
@@ -67,6 +68,7 @@ Setup and Sources — leaf segment `SETUP` under the root HLD.
 - [backend/src/logic/soil_estimate/scores.rs](../../backend/src/logic/soil_estimate/scores.rs)
 - [backend/src/logic/weather_sync/fetcher.rs](../../backend/src/logic/weather_sync/fetcher.rs)
 - [backend/src/logic/weather_sync/posted.rs](../../backend/src/logic/weather_sync/posted.rs)
+- [backend/src/logic/weather_sync/sensor_read.rs](../../backend/src/logic/weather_sync/sensor_read.rs)
 - [backend/src/main.rs](../../backend/src/main.rs)
 - [frontend/src/api/client.ts](../../frontend/src/api/client.ts)
 - [frontend/src/components/SetupNotice.tsx](../../frontend/src/components/SetupNotice.tsx)
@@ -91,6 +93,7 @@ Setup and Sources — leaf segment `SETUP` under the root HLD.
 - [frontend/src/pages/Setup.tsx](../../frontend/src/pages/Setup.tsx)
 - [frontend/src/pages/Sources.tsx](../../frontend/src/pages/Sources.tsx)
 - [frontend/src/pages/Timing.tsx](../../frontend/src/pages/Timing.tsx)
+- [frontend/src/types/sensors.ts](../../frontend/src/types/sensors.ts)
 
 ## Architecture
 
@@ -116,15 +119,15 @@ Derived from the spec file and a `@spec` scan; regenerate, don't hand-edit.
 | FLOW | SETUP-FLOW-001 – SETUP-FLOW-008 | 8 | 0 | 0 | 8 | 8 |
 | LOC | SETUP-LOC-001 – SETUP-LOC-006 | 6 | 0 | 0 | 6 | 6 |
 | PLAN | SETUP-PLAN-001 – SETUP-PLAN-006 | 6 | 0 | 0 | 6 | 6 |
-| HA | SETUP-HA-001 – SETUP-HA-005 | 5 | 0 | 0 | 5 | 5 |
-| MAP | SETUP-MAP-001 – SETUP-MAP-014 | 14 | 0 | 0 | 14 | 14 |
+| HA | SETUP-HA-001 – SETUP-HA-006 | 6 | 0 | 0 | 6 | 6 |
+| MAP | SETUP-MAP-001 – SETUP-MAP-017 | 17 | 0 | 0 | 17 | 17 |
 | PAGE | SETUP-PAGE-001 – SETUP-PAGE-013 | 13 | 0 | 0 | 13 | 13 |
 | API | SETUP-API-001 – SETUP-API-015 | 14 | 0 | 0 | 14 | 14 |
-| CRED | SETUP-CRED-001 – SETUP-CRED-004 | 4 | 0 | 0 | 4 | 4 |
+| CRED | SETUP-CRED-001 – SETUP-CRED-006 | 6 | 0 | 0 | 6 | 6 |
 | FAIL | SETUP-FAIL-001 – SETUP-FAIL-004 | 4 | 0 | 0 | 4 | 4 |
-| **Total** | | **74** | **0** | **0** | **74** | **74** |
+| **Total** | | **80** | **0** | **0** | **80** | **80** |
 
-**Summary:** 74 of 74 active specs implemented; 0 deferred; 74 implemented specs cited by a test.
+**Summary:** 80 of 80 active specs implemented; 0 deferred; 80 implemented specs cited by a test.
 
 ## Key Findings
 

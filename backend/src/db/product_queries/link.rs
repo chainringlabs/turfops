@@ -14,6 +14,8 @@ pub struct LoggedProductSuggestion {
     pub application_types: Vec<String>,
 }
 
+// The last-used date is returned inside the log's date window, like every read of the log.
+// @spec APP-LOG-013
 pub async fn logged_product_suggestions(
     pool: &PgPool,
     profile_id: i64,
@@ -21,7 +23,8 @@ pub async fn logged_product_suggestions(
     let rows = sqlx::query_as::<_, LoggedProductSuggestion>(
         r#"SELECT (array_agg(a.product_name ORDER BY a.application_date DESC))[1] AS name,
                   count(*) AS uses,
-                  max(a.application_date) AS last_used,
+                  LEAST(GREATEST(max(a.application_date), DATE '2000-01-01'),
+                        DATE '2100-12-31') AS last_used,
                   array_agg(DISTINCT a.application_type) AS application_types
            FROM applications a
            WHERE a.lawn_profile_id = $1
@@ -34,7 +37,7 @@ pub async fn logged_product_suggestions(
                    AND lower(btrim(p.name)) = lower(btrim(a.product_name))
              )
            GROUP BY lower(btrim(a.product_name))
-           ORDER BY uses DESC, last_used DESC"#,
+           ORDER BY uses DESC, max(a.application_date) DESC"#,
     )
     .bind(profile_id)
     .fetch_all(pool)

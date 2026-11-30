@@ -57,3 +57,7 @@ export interface Checked {
 	blocking: string[];
 	warnings: string[];
 }
+
+/** The longest name a sensor may have (the server's limit). */
+// @spec SETUP-MAP-017
+export const SENSOR_NAME_LIMIT = 200;
