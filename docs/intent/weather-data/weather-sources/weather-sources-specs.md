@@ -19,6 +19,9 @@ Design: [weather-sources-design.md](weather-sources-design.md). Parent: [weather
 - [x] **WX-SRC-REQ-004**: When re-requesting a file it has fetched before, a client shall send `If-Modified-Since` with the time of the copy it holds, and shall treat a not-modified answer as a success that returns no rows.
 - [x] **WX-SRC-REQ-005**: A client shall not retry a failed request; it shall return the failure to its caller.
 - [x] **WX-SRC-REQ-006**: A point query to an outside source shall send the lawn's coordinates and nothing else about the lawn or its owner.
+- [x] **WX-SRC-REQ-007**: A client shall follow a redirect only to the scheme, host and port it asked, and at most five in a row; if a response redirects anywhere else, then the client shall not follow it and shall return an outage of its source.
+- [x] **WX-SRC-REQ-008**: A client shall read a response body no further than its cap: if the response declares a length over the cap, then the client shall refuse it without reading the body, and if a body with no declared length passes the cap, then the client shall stop reading; either shall be an outage of the source, with the size written to the log.
+- [x] **WX-SRC-REQ-009**: The response cap shall be 64 MiB for every weather-source and forecast client and for the place search, the Home Assistant client having its own (WX-SRC-HA-020).
 
 ## Cadence
 
@@ -69,6 +72,14 @@ Design: [weather-sources-design.md](weather-sources-design.md). Parent: [weather
 - [x] **WX-SRC-HA-012**: When a sensor's input or rain kind is changed, the system shall discard that sensor's previous reading.
 - [x] **WX-SRC-HA-013**: If a mapped Home Assistant entity is not found in Home Assistant, then the system shall return no reading for that sensor and still return the other sensors' readings.
 - [x] **WX-SRC-HA-014**: If a mapped Home Assistant entity's reported time is more than 5 minutes after the current time, then the system shall log a warning naming the sensor, return no reading for that sensor, and still return the other sensors' readings.
+- [x] **WX-SRC-HA-015**: The Home Assistant client shall accept an address made of an `http` or `https` scheme, a host, an optional port and an optional path prefix, shall drop a trailing slash, and shall treat two addresses as the same when they are equal after that.
+- [x] **WX-SRC-HA-016**: If a Home Assistant address has another scheme, no host, a user name or password, a query, a fragment, or a `.` or `..` path segment, then the system shall build no client for it and make no request to it.
+- [x] **WX-SRC-HA-017**: If a Home Assistant address's host is written as an address in 169.254.0.0/16 or fe80::/10, an IPv4-mapped IPv6 form included, then the system shall build no client for it and make no request to it.
+- [x] **WX-SRC-HA-018**: When the Home Assistant client resolves a host name, it shall leave out every address in 169.254.0.0/16 or fe80::/10 (IPv4-mapped included) and connect only to the rest; if none remain, then it shall make no connection and report the address as unusable.
+- [x] **WX-SRC-HA-019**: The Home Assistant client shall request only `/api/config`, `/api/states` and `/api/states/<entity id>`, each appended to the address's path, and shall use no proxy named in the environment.
+- [x] **WX-SRC-HA-020**: The Home Assistant client's response cap (WX-SRC-REQ-008) shall be 64 KiB for `/api/config` and for one entity's state, and 16 MiB for `/api/states`.
+- [x] **WX-SRC-HA-021**: If Home Assistant answers with a redirect to another scheme, host or port, then the client shall not follow it and shall return an outcome naming the origin it redirects to, distinct from not answering and from a refused token.
+- [x] **WX-SRC-HA-022**: The system shall make the Home Assistant requests asked for by a page (a connection test, the entity list, a sensor check, the entity check when a mapping is saved) one at a time; if one has waited 10 seconds for its turn, then the system shall answer 503 with "Home Assistant is busy with another request. Try again in a moment." and make no request; the scheduled sensor read shall not wait behind them.
 
 ## Posted sensor readings
 

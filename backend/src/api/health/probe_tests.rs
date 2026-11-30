@@ -52,7 +52,7 @@ async fn a_database_that_does_not_answer_is_still_a_200_reading_degraded() {
     keys.sort_unstable();
     assert_eq!(
         keys,
-        ["database", "forecast", "mcp", "sources", "status", "version"]
+        ["database", "forecast", "mcp", "schedule", "sources", "status", "version"]
     );
     assert_eq!(body["database"], false);
     assert_eq!(body["status"], "degraded");

@@ -99,15 +99,15 @@ Consumers are the nitrogen budget endpoint, the nitrogen guard and soil-test adv
 
 | Field | Notes |
 |---|---|
-| `application_type`, `application_date` | Required. The date is a calendar date (`YYYY-MM-DD`) with no time. |
-| `product_name` | Free text, or copied from the shelf product (see *Shelf link*). Part of the duplicate key. |
+| `application_type`, `application_date` | Required. The date is a calendar date (`YYYY-MM-DD`) with no time, from 2000-01-01 through 2100-12-31. |
+| `product_name` | Free text of at most 200 characters, or copied from the shelf product (see *Shelf link*), cut to 200 characters. Part of the duplicate key. |
 | `product_id` | Optional shelf link; FK `ON DELETE SET NULL`. |
 | `rate_per_1000sqft`, `coverage_sqft`, `nitrogen_pct`, `phosphorus_pct`, `potassium_pct` | Optional numbers. Rate and coverage may not be negative; an N, P or K percentage may not exceed 100 (400 with a plain message naming the field). |
-| `frac_classes` | Optional `TEXT[]`; fungicides only (see *FRAC classes*). |
+| `frac_classes` | Optional `TEXT[]`; fungicides only, each class once (see *FRAC classes*). |
 | `plant_id` | Optional plant target; FK `ON DELETE SET NULL`. |
 | `plant_name` | Set only when the entry's plant is deleted: that plant's name, so the entry stays landscape history (never `is_turf()`) and the log can show "<name> (deleted)". System-owned; never taken from a request. |
-| `follow_up_date` | Optional; must be ≥ `application_date`. |
-| `notes` | Free text. |
+| `follow_up_date` | Optional; must be ≥ `application_date` and no later than 2100-12-31. |
+| `notes` | Free text of at most 5,000 characters. |
 | `created_at` | Set on create, preserved on update. |
 
 JSON omits `plant_id`, `follow_up_date`, `frac_classes` and `product_id` when null (`skip_serializing_if`).
@@ -175,7 +175,7 @@ Unknown FRAC codes stored in `frac_classes` are dropped with a warning on read r
 
 The list's `limit` defaults to 50 and is clamped to 1–200. A negative `offset` becomes 0. `type` is parsed with the lenient `FromStr` (`pre-emergent`, `grub control`, `mow` all work). `scope` is `turf` (no plant and no deleted-plant marker) or `landscape` (has a plant, or had one that was deleted); absent means both. Both filters are SQL `WHERE` clauses applied before LIMIT/OFFSET, so a page is always full of matching rows.
 
-**Create and update validation**, in order: parse type → parse date (`%Y-%m-%d`) → scope check against `plant_id` → numeric ranges (rate and coverage ≥ 0; N, P, K ≤ 100) → parse and check `follow_up_date ≥ application_date` → resolve the shelf link → write. Create and update share one `validate()`. Every error body is `{"error": "<message>"}` in the owner's words, naming fields as the form shows them (the date, the plant, the follow-up date) and never a request field name or a format string: an unparseable date reads `The date "<value>" isn't a valid date. Pick it from the calendar.`, a plant-required type without a plant `<type> is logged against a landscape plant. Pick the plant.`, a turf-only type with one `<type> is a lawn application and can't be linked to a plant.`, and an early follow-up `The follow-up date must be on or after the application date.` A stored profile row without an id is an internal inconsistency (`TurfOpsError::Internal`): 500 with the generic server-error sentence, the detail logged. The scope check has one exception on update: an entry whose plant was deleted (stored with `plant_name` and no plant) may be saved without a plant as long as its type is unchanged, so a deleted plant's history stays editable.
+**Create and update validation**, in order: parse type → parse date (`%Y-%m-%d`) and check it against the date window → scope check against `plant_id` → numeric ranges (rate and coverage ≥ 0; N, P, K ≤ 100) → field limits (product name, notes) → parse `follow_up_date`, check it against the date window and `follow_up_date ≥ application_date` → resolve the shelf link → write. The limits and the window are the shared field-limit rule (deployment); their sentences name the product name, the notes, the date and the follow-up date. Create and update share one `validate()`. Every error body is `{"error": "<message>"}` in the owner's words, naming fields as the form shows them (the date, the plant, the follow-up date) and never a request field name or a format string: an unparseable date reads `The date "<value>" isn't a valid date. Pick it from the calendar.`, a plant-required type without a plant `<type> is logged against a landscape plant. Pick the plant.`, a turf-only type with one `<type> is a lawn application and can't be linked to a plant.`, and an early follow-up `The follow-up date must be on or after the application date.` A stored profile row without an id is an internal inconsistency (`TurfOpsError::Internal`): 500 with the generic server-error sentence, the detail logged. The scope check has one exception on update: an entry whose plant was deleted (stored with `plant_name` and no plant) may be saved without a plant as long as its type is unchanged, so a deleted plant's history stays editable.
 
 **Update is a full replace** of every user field. An omitted optional field is cleared; only `lawn_profile_id`, `created_at` and the system-owned `plant_name` marker come from the existing row. When the update changes or clears `follow_up_date`, the handler deletes the stored answer for `application_followup_<id>`: the reminder for a new date is a new commitment and starts unanswered.
 
@@ -209,7 +209,7 @@ The name copy makes history survive a rename or delete. On delete, `product_id` 
 
 ## FRAC Classes (form field and storage)
 
-`frac_classes` records the classes the owner read off a fungicide label (`FracClass` serde names such as `Frac11`, `FracM5`). The handler keeps them **only** for `Fungicide` entries and stores an empty pick as `NULL` (`fungicide_classes`). `NULL` means *not recorded*, and disease risk then falls back to resolving the product name. A premix records several classes. How a recorded class protects, and how it counts toward rotation, belongs to disease risk.
+`frac_classes` records the classes the owner read off a fungicide label (`FracClass` serde names such as `Frac11`, `FracM5`). The handler keeps them **only** for `Fungicide` entries and stores an empty pick as `NULL` (`fungicide_classes`). `NULL` means *not recorded*, and disease risk then falls back to resolving the product name. A premix records several classes. A class sent more than once is stored once, in the order first sent, so a list is never longer than the twelve classes there are: the fungicide history makes one record per class, and the list's length is work done on every evaluation of the feed. How a recorded class protects, and how it counts toward rotation, belongs to disease risk.
 
 The form gets its options and the name lookup from `GET /api/v1/frac-classes?product=` (`backend/src/api/frac_classes.rs`): 12 classes with labels and example products, plus `matched` from the curated `frac_classes_for_product` resolver.
 
@@ -228,6 +228,8 @@ Any application may set `follow_up_date` ("do this again on…"). `generate_foll
 
 The recommendation id is `application_followup_<application id>`, in category `ApplicationTiming`. The title is `Follow-up: <type> on <plant common name | Lawn> (<product | application>)`. Data points are Target, Original, Follow-up and Product (when named), all with source `Manual`. The action asks the owner to re-apply and log it so the reminder clears. Follow-ups declare no product need. The recommendation feed applies answered state; its policy gives `application_followup_*` no expiry, only escalation (Advisory → Warning re-shows an answer given at Advisory). Because that answer never expires, the applications update handler deletes it whenever the follow-up date changes or is cleared, so moving a dismissed follow-up later brings it back on the new date.
 
+The lead-in and stale dates are computed with checked arithmetic; a date that cannot be computed gives no reminder.
+
 Completion counts only entries in the follow-up's own window, from the 7-day lead-in onward. An entry logged the day after the original (a touch-up, a second product) is not the planned re-application and does not silence it. The calendar's follow-up markers belong to the seasonal plan and calendar component.
 
 ## UI
@@ -244,6 +246,8 @@ Completion counts only entries in the follow-up's own window, from the 7-day lea
   - Client checks mirror the API: plant required; follow-up set and ≥ date. Empty fields are sent as absent. `frac_classes` is sent only for Fungicide and only when non-empty.
   - **Out → In stock:** after a successful save, if the product **picked in this form session** has `stock_status === "Out"`, the form asks *"<name> is marked Out in your inventory. Mark it In stock?"* and on yes calls `markProductInStock`. This is the only stock automation. The save stands whatever the stock call does: the form closes and the list refreshes, and a failed stock update is reported as its own message, so the owner never resubmits an entry that is already logged.
   - Errors show above the list as `describeError(e)` (Web UI, `frontend/src/api/errors.ts`): the server's message as written for a 400 or 409, a pointer to Settings when there is no lawn profile, "try again" on a timeout; never a status code or JSON body.
+
+The product name and notes inputs stop at the log's limits (200 and 5,000 characters), so the owner meets the limit while typing; the server's check is the one that counts.
 
 ### ProductPicker (`frontend/src/components/ProductPicker.tsx`)
 
@@ -268,12 +272,15 @@ The page edits the profile: name and USDA zone are required, plus grass type, so
 - **FRAC lookup fails:** the grid keeps what an earlier lookup loaded (empty if none did); the entry saves with the classes ticked, if any, and the backend falls back to the name when none are recorded.
 - **Plant deleted:** the delete always succeeds. Each entry gets the plant's name in `plant_name`, `plant_id` becomes null and the row keeps its type, so it is never `is_turf()`, stays out of lawn models whatever its type, shows as "<name> (deleted)" and remains editable without a plant.
 - **Product deleted:** `product_id` becomes null and `product_name` remains.
+- **Stored values outside a limit:** every read of the log returns an application date or follow-up date outside the date window as the nearest date inside it (in the query's column list, so no reader sees the stored value and no model does arithmetic on it), the "last used" date of an inventory suggestion included; sorting and date-range filters still go by the stored date. The entry stays in the list, where the owner can correct it. A longer product name or note is shown as stored, and saving the entry again requires bringing it within the limit. A class repeated in `frac_classes` counts once wherever the classes of an entry are resolved (disease risk). No migration rewrites or rejects such a row.
 - **Unparseable stored values:** type becomes `Other`, unknown FRAC codes are dropped, an unknown grass type reads as `TallFescue`. Each logs a warning, and the read never fails.
 
 ## Decisions & Alternatives
 
 | Decision | Chosen | Alternatives Considered | Rationale |
 |---|---|---|---|
+| Dates an entry may carry | 2000-01-01 through 2100-12-31, checked at the request; a stored date outside it is read as the nearest date inside | Any date the calendar type can hold; fixing only the arithmetic; leaving such a row out of every read | A date near the end of the calendar type's range overflows the first sum made on it, and the follow-up source runs on every feed request, so one such entry would fail the dashboard, the Recommendations page and the MCP snapshot until the row was edited in the database. The window is far wider than any real log. Reading a stored date into the window in the query protects every model at once, the fungicide history's residual dates among them, and keeps the entry where the owner can see and fix it. |
+| Repeated FRAC classes | Stored once | Storing the list as sent; a maximum count | Each class becomes a fungicide record on every evaluation of the feed, so a long list of one class repeated is work and memory multiplied by nothing real. Once repeats are gone the twelve classes are the bound, and a lower maximum would only be a way for the form's twelve boxes to fail. |
 | Duplicate key | `(profile, type, date, normalised product name)`, split turf / plant (plant adds `plant_id`); violation → 409 with guidance | `(profile, type, date)` unique; no uniqueness | Two products of one type on one day (tank mix, starter + second product) is a legitimate log; only a true double-submit should collide, and it should say so rather than 500. |
 | Product name comparison in the key | Case-insensitive, trimmed, inner whitespace collapsed | Exact match; include `product_id` | A double-submit typed slightly differently is still a double-submit, and inventory already matches log names this way; two components disagreeing on "same product" would confuse the owner. |
 | Duplicate-message scope | Only `applications_unique_turf` / `applications_unique_plant` map to the duplicate message | Map every unique violation to it | Another table's unique index (a plant delete, a future constraint) would otherwise report a misleading "identical entry is already logged". |

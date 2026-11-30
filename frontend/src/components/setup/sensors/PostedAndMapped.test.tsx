@@ -48,6 +48,15 @@ beforeEach(() => {
 
 // @spec SETUP-MAP-010, SETUP-MAP-014
 describe("a sensor that is not in Home Assistant", () => {
+	// @spec SETUP-MAP-017
+	it("stops its name at 200 characters", () => {
+		render(<PostedSensorForm enabled onMapped={vi.fn()} />);
+		expect(screen.getByLabelText("Sensor name")).toHaveAttribute(
+			"maxLength",
+			"200",
+		);
+	});
+
 	it("is mapped by name and input, then shows the request that sends it a reading", async () => {
 		const user = userEvent.setup();
 		const onMapped = vi.fn();

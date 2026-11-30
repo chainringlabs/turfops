@@ -7,7 +7,7 @@ use super::forecast::{ForecastKeeper, ForecastSlot};
 use super::order::{ordered, Failing};
 use super::planning;
 use super::sensor_read::SensorReader;
-use crate::db::weather_queries::lawn;
+use crate::db::weather_queries::{fetch_state, lawn};
 use crate::error::Result;
 use crate::logic::soil_estimate::estimator::SoilEstimator;
 use crate::logic::weather_record::due::Fetch;
@@ -35,6 +35,8 @@ struct Signals {
     passes: AtomicU64,
     changes: AtomicU64,
     passed: Notify,
+    /// When the latest pass finished and when one last faulted.
+    state: std::sync::Mutex<ScheduleState>,
 }
 
 /// Starts a pass now instead of at the next minute, and asks for a refresh pass.
@@ -64,6 +66,16 @@ impl Waker {
     pub fn refresh(&self) {
         self.signals.refresh.store(true, Ordering::SeqCst);
         self.wake();
+    }
+
+    /// The schedule's own state.
+    // @spec SYNC-SCHED-030
+    pub fn schedule_state(&self) -> ScheduleState {
+        self.signals
+            .state
+            .lock()
+            .unwrap_or_else(|held| held.into_inner())
+            .clone()
     }
 
     /// How many passes have finished.
@@ -109,6 +121,51 @@ impl Stopper {
     }
 }
 
+/// The steps of a pass, each contained on its own (SYNC-SCHED-024).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Step {
+    Plan,
+    Estimate,
+    Catalog,
+    Sensors,
+    Forecast,
+    Fetch,
+}
+
+/// What the outcome of a step that faulted says.
+// @spec SYNC-SCHED-025
+pub const FAULT_SENTENCE: &str =
+    "TurfOps hit an internal fault reading this source. The details are in the server log.";
+
+/// A step that panicked, with the panic's message.
+#[derive(Debug, PartialEq)]
+pub struct Fault(pub String);
+
+/// Runs `work`, catching a panic inside it.
+// @spec SYNC-SCHED-024
+pub async fn contained<T>(
+    step: Step,
+    work: impl std::future::Future<Output = T>,
+) -> std::result::Result<T, Fault> {
+    crate::contain::caught(work).await.map_err(|panic| {
+        tracing::error!(?step, %panic, "A step of the weather schedule panicked");
+        Fault(panic)
+    })
+}
+
+/// The schedule's own state, for `/health`.
+// @spec SYNC-SCHED-030
+#[derive(Debug, Clone, Default, PartialEq, serde::Serialize)]
+pub struct ScheduleState {
+    /// When the latest pass finished.
+    pub last_pass_at: Option<DateTime<Utc>>,
+    /// When a pass last faulted.
+    pub last_fault_at: Option<DateTime<Utc>>,
+    /// Whether the latest finished pass was a faulted one.
+    #[serde(skip)]
+    pub latest_faulted: bool,
+}
+
 /// What a pass left to do.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Pass {
@@ -146,6 +203,11 @@ pub struct Schedule {
     sensors: SensorReader,
     /// Fetches and holds the forecast.
     forecast: ForecastKeeper,
+    /// Steps that panic when reached, so a test can fault any of them.
+    #[cfg(test)]
+    pub fault_in: std::collections::HashSet<Step>,
+    /// Whether a step of the pass now running has panicked.
+    faulted: bool,
 }
 
 impl Schedule {
@@ -169,12 +231,25 @@ impl Schedule {
             signals: Arc::new(Signals::default()),
             sensors: SensorReader::new(),
             forecast: ForecastKeeper::new(ForecastSlot::new()),
+            #[cfg(test)]
+            fault_in: Default::default(),
+            faulted: false,
         };
         let waker = Waker {
             wake: wake.clone(),
             signals: schedule.signals.clone(),
         };
         (schedule, waker, Stopper { stopping, wake })
+    }
+
+    /// Whether a test has asked for a fault in `step`.
+    #[cfg(test)]
+    fn tripped(&self, step: Step) -> bool {
+        self.fault_in.contains(&step)
+    }
+    #[cfg(not(test))]
+    fn tripped(&self, _step: Step) -> bool {
+        false
     }
 
     /// Where the schedule keeps the forecast it fetches, for the summary and the status.
@@ -205,9 +280,24 @@ impl Schedule {
     pub async fn pass(&mut self, now: DateTime<Utc>) -> Result<Pass> {
         let refresh = self.signals.refresh.swap(false, Ordering::SeqCst);
         let mut changed = false;
+        self.faulted = false;
         let outcome = self.pass_inner(now, refresh, &mut changed).await;
         if changed {
             self.signals.changes.fetch_add(1, Ordering::SeqCst);
+        }
+        // A faulted pass is a finished pass.
+        // @spec SYNC-SCHED-029, SYNC-SCHED-030
+        {
+            let mut state = self
+                .signals
+                .state
+                .lock()
+                .unwrap_or_else(|held| held.into_inner());
+            state.last_pass_at = Some(now);
+            state.latest_faulted = self.faulted;
+            if self.faulted {
+                state.last_fault_at = Some(now);
+            }
         }
         self.signals.passes.fetch_add(1, Ordering::SeqCst);
         self.signals.passed.notify_waiters();
@@ -234,31 +324,81 @@ impl Schedule {
             .await?
             .unwrap_or(0);
 
-        let replanned = planning::rebuild(&self.pool).await?;
+        // Each step is contained (SYNC-SCHED-024): a panic in one is that step failing.
+        let tripped = self.tripped(Step::Plan);
+        let planned = contained(Step::Plan, async {
+            assert!(!tripped, "a fault asked for by a test");
+            let replanned = planning::rebuild(&self.pool).await?;
+            if replanned || self.registered_on != Some(today) {
+                self.record.register_wanted(today).await?;
+                self.registered_on = Some(today);
+            }
+            Ok::<bool, crate::error::TurfOpsError>(replanned)
+        })
+        .await;
+        let replanned = match planned {
+            Ok(replanned) => replanned?,
+            // Nothing after it can be trusted to know what is due.
+            Err(_) => {
+                self.faulted = true;
+                return Ok(Pass::Rest);
+            }
+        };
         *changed |= replanned;
-        if replanned || self.registered_on != Some(today) {
-            self.record.register_wanted(today).await?;
-            self.registered_on = Some(today);
+        let tripped = self.tripped(Step::Estimate);
+        let kept = contained(Step::Estimate, async {
+            assert!(!tripped, "a fault asked for by a test");
+            self.keep_estimate(today, now, replanned).await
+        })
+        .await;
+        match kept {
+            Ok(kept) => kept?,
+            // @spec SYNC-SCHED-028
+            Err(_) => self.faulted = true,
         }
-        self.keep_estimate(today, now, replanned).await?;
         if refresh {
             self.sensors.force();
             self.forecast.force();
         }
         // The owner's sensors come before every other fetch, then the forecast.
-        *changed |= self.sensors.run(&self.pool, today, now).await;
+        let tripped = self.tripped(Step::Sensors);
+        let read = contained(Step::Sensors, async {
+            assert!(!tripped, "a fault asked for by a test");
+            self.sensors.run(&self.pool, today, now).await
+        })
+        .await;
+        match read {
+            Ok(stored) => *changed |= stored,
+            Err(_) => {
+                self.faulted = true;
+                self.sensors
+                    .faulted(&self.pool, today, FAULT_SENTENCE, now)
+                    .await?;
+            }
+        }
         if !self.stopping.load(Ordering::SeqCst) {
-            *changed |= self
-                .forecast
-                .run(
-                    &self.pool,
-                    self.fetcher.clients(),
-                    &location,
-                    zone,
-                    now,
-                    minute,
-                )
-                .await;
+            let tripped = self.tripped(Step::Forecast);
+            let fetched = contained(Step::Forecast, async {
+                assert!(!tripped, "a fault asked for by a test");
+                self.forecast
+                    .run(
+                        &self.pool,
+                        self.fetcher.clients(),
+                        &location,
+                        zone,
+                        now,
+                        minute,
+                    )
+                    .await
+            })
+            .await;
+            match fetched {
+                Ok(kept) => *changed |= kept,
+                Err(_) => {
+                    self.faulted = true;
+                    self.forecast.faulted(&self.pool, FAULT_SENTENCE, now).await;
+                }
+            }
         }
 
         // A refresh runs what is due without waiting for the installation's minute.
@@ -382,6 +522,34 @@ impl Schedule {
     /// failure. A failure is kept to its own source and product.
     // @spec SYNC-SCHED-006, SYNC-SCHED-007, SYNC-SCHED-010
     async fn attempt(&mut self, fetch: &Fetch, now: DateTime<Utc>) -> Option<usize> {
+        let tripped = self.tripped(Step::Fetch);
+        let tried = contained(Step::Fetch, async {
+            assert!(!tripped, "a fault asked for by a test");
+            self.attempt_inner(fetch, now).await
+        })
+        .await;
+        match tried {
+            Ok(rows) => rows,
+            // @spec SYNC-SCHED-025
+            Err(_) => {
+                self.faulted = true;
+                self.failing
+                    .entry(Self::key(fetch))
+                    .or_default()
+                    .failed(now);
+                let product = fetch.product.as_str();
+                let recorded =
+                    fetch_state::failed(&self.pool, fetch.source.id, product, FAULT_SENTENCE, now)
+                        .await;
+                if let Err(error) = recorded {
+                    tracing::error!(?error, "could not record a faulted fetch");
+                }
+                None
+            }
+        }
+    }
+
+    async fn attempt_inner(&mut self, fetch: &Fetch, now: DateTime<Utc>) -> Option<usize> {
         if self.stopping.load(Ordering::SeqCst) || !self.may_try(fetch, now) {
             return None;
         }
@@ -401,6 +569,20 @@ impl Schedule {
 
     /// Reads a network's station list again. Returns whether it was replaced.
     async fn refresh_catalog(&mut self, network: Network, now: DateTime<Utc>) -> bool {
+        let tripped = self.tripped(Step::Catalog);
+        let refreshed = contained(Step::Catalog, async {
+            assert!(!tripped, "a fault asked for by a test");
+            self.refresh_catalog_inner(network, now).await
+        })
+        .await;
+        refreshed.unwrap_or_else(|_| {
+            // @spec SYNC-SCHED-028
+            self.faulted = true;
+            false
+        })
+    }
+
+    async fn refresh_catalog_inner(&mut self, network: Network, now: DateTime<Utc>) -> bool {
         let key = format!("catalog:{}", network.as_str());
         let failing = self.failing.entry(key).or_default();
         if self.stopping.load(Ordering::SeqCst) || !failing.may_try(now) {

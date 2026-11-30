@@ -69,7 +69,7 @@ async fn without_a_bundled_frontend_the_root_says_so() {
 }
 
 /// What `f` logs (plain text, one event per line), with what it returns.
-pub(super) fn logs_during<T>(f: impl FnOnce() -> T) -> (T, String) {
+pub(crate) fn logs_during<T>(f: impl FnOnce() -> T) -> (T, String) {
     #[derive(Clone, Default)]
     struct Captured(std::sync::Arc<std::sync::Mutex<Vec<u8>>>);
     impl std::io::Write for Captured {

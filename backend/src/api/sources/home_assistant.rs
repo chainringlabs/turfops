@@ -2,7 +2,9 @@
 //! entities it offers for mapping.
 
 use super::write::replanned;
-use crate::datasources::homeassistant::connection::{Answered, Entity, HaConnection, Unusable};
+use crate::datasources::homeassistant::connection::{
+    normalised, Answered, Entity, HaConnection, Unusable,
+};
 use crate::db::setup_queries::{self, Credential, Service};
 use crate::error::TurfOpsError;
 use crate::state::AppState;
@@ -30,7 +32,10 @@ async fn connection_view(state: &AppState) -> Result<Json<ConnectionView>, TurfO
     let held = setup_queries::credential(&state.pool, Service::HomeAssistant).await?;
     Ok(Json(ConnectionView {
         connected: held.is_some(),
-        address: held.and_then(|held| held.address),
+        // A stored address that does not fit the address rule is not shown (SETUP-CRED-005).
+        address: held
+            .and_then(|held| held.address)
+            .filter(|address| normalised(address).is_ok()),
     }))
 }
 
@@ -56,9 +61,9 @@ pub async fn put_connection(
     if request.token.trim().is_empty() {
         return Err(TurfOpsError::InvalidData(NEEDS_TOKEN.into()));
     }
-    HaConnection::new(&request.address, &request.token).map_err(refused)?;
+    let connection = HaConnection::new(&request.address, &request.token).map_err(refused)?;
     let held = Credential {
-        address: Some(request.address.trim().trim_end_matches('/').to_string()),
+        address: Some(connection.address().to_string()),
         secret: request.token.trim().to_string(),
     };
     setup_queries::store_credential(&state.pool, Service::HomeAssistant, &held).await?;
@@ -92,16 +97,16 @@ pub struct TestResult {
 }
 
 async fn connection(state: &AppState, given: TestRequest) -> Result<HaConnection, TurfOpsError> {
-    let (address, token) = match (given.address, given.token) {
-        (Some(address), Some(token)) => (address, token),
+    match (given.address, given.token) {
+        (Some(address), Some(token)) => HaConnection::new(&address, &token).map_err(refused),
         _ => {
             let held = setup_queries::credential(&state.pool, Service::HomeAssistant)
                 .await?
                 .ok_or_else(|| TurfOpsError::InvalidData(NOT_CONNECTED.into()))?;
-            (held.address.unwrap_or_default(), held.secret)
+            HaConnection::new(&held.address.unwrap_or_default(), &held.secret)
+                .map_err(|why| refused(why.of_stored_address()))
         }
-    };
-    HaConnection::new(&address, &token).map_err(refused)
+    }
 }
 
 /// Tries a connection and saves nothing.
@@ -111,6 +116,8 @@ pub async fn test_connection(
     Json(request): Json<TestRequest>,
 ) -> Result<Json<TestResult>, TurfOpsError> {
     let connection = connection(&state, request).await?;
+    // @spec WX-SRC-HA-022
+    let _turn = state.home_assistant_turn.take().await?;
     let answered = connection.probe().await.map_err(refused)?;
     let numeric_sensors = connection.entities().await.map_err(refused)?.len();
     Ok(Json(TestResult {
@@ -164,7 +171,10 @@ pub async fn get_entities(
     State(state): State<AppState>,
 ) -> Result<Json<Vec<EntityView>>, TurfOpsError> {
     let connection = connection(&state, TestRequest::default()).await?;
+    // @spec WX-SRC-HA-022
+    let _turn = state.home_assistant_turn.take().await?;
     let mut entities = connection.entities().await.map_err(refused)?;
+    drop(_turn);
     let weather = |entity: &Entity| {
         let class = entity.device_class.as_deref().unwrap_or_default();
         WEATHER_CLASSES.contains(&class)

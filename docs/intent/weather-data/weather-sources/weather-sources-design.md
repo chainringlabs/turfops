@@ -71,6 +71,16 @@ source that stamps the end of the hour (USCRN) or reports in a station's local s
   2 s for RCC-ACIS, which publishes no limits.
 - **Conditional fetches.** A file already held is re-requested with `If-Modified-Since`; "not
   modified" is a success that writes nothing.
+- **Redirects stay on the origin asked.** A client follows a redirect only to the same scheme,
+  host and port it asked, at most five in a row (the National Weather Service answers a point
+  with a redirect to its canonical spelling). A redirect anywhere else is not followed and is
+  an outage like any other non-success status; following it would let whoever answers choose
+  where the server's next request goes.
+- **Capped responses.** A response is read up to a cap and no further (`datasources/body.rs`):
+  one whose declared length is over the cap is refused unread, and one with no declared length
+  stops being read when it passes the cap. Either is an outage, with the size in the log. The
+  cap is 64 MiB for the public sources and the place search (the largest real response, a station's yearly file or a
+  multi-year grid span, is a few megabytes) and smaller for Home Assistant (below).
 - **No retry inside a client.** A failure is returned; data sync owns when to try again.
 
 ### Cadence
@@ -97,8 +107,8 @@ the span asked for is an outage of that source (`unavailable(Source::…, detail
 sentence names the source and what depends on it; the detail (URL, status, body, parse error)
 goes to the log only. A URL that carries a key is stripped from every error before it is
 formatted, inside the client. A Home Assistant failure logs the path asked for and why
-(transport, status, unreadable body), never the address, which may carry a user name and
-password, nor the token. A USCRN file with lines that give no row logs the URL and how many
+(transport, status, unreadable body, a response over its cap), never the address nor the
+token. A USCRN file with lines that give no row logs the URL and how many
 were skipped; the rows it could read are kept.
 
 The Home Assistant and forecast clients expose a probe that makes their smallest real request,
@@ -194,6 +204,34 @@ mapping is made in the app and stored there.
   backup cannot write over newer readings; one stamped more than 5 minutes in the future is
   refused, as a posted reading is, so a clock running ahead cannot keep a value looking
   current.
+- **The Home Assistant address** is where the instance answers: `http` or `https`, a host, an
+  optional port and an optional path prefix (an instance published under a path). It carries no
+  user name or password, no query and no fragment; Home Assistant takes only the token. A
+  trailing slash is dropped and a prefix with a `.` or `..` segment is refused, and two
+  addresses are the same when they are equal after that. Its host may be on a private network
+  or the server's own machine, which is where Home Assistant normally runs, but not a
+  link-local address (169.254.0.0/16 or fe80::/10, IPv4-mapped included): no instance is
+  reached at one, and it is the usual place for a cloud machine's own metadata. A host written
+  as a link-local number is refused when the address is entered. A host name is resolved at
+  connect time with its link-local results left out, and is refused only when none remain
+  (`homeassistant.local` often resolves to both kinds). An address that does not fit makes no
+  client, and so no request. The client asks only its three fixed API paths, appended to the
+  address's path, never through a proxy from the environment. A response is capped at 64 KiB
+  for the instance's description and for one entity's state, and at 16 MiB for the list of all
+  entities (a large installation's list is a few megabytes).
+- **What a refusal says.** An address that does not fit its shape, or names or resolves only
+  to link-local addresses, is `Unusable::BadAddress`, which setup words for the owner. A
+  redirect off the origin (an instance behind a proxy that sends `http` to `https`, typically)
+  is its own outcome, worded "Home Assistant answered with a redirect to *origin*. Enter that
+  address instead.", and is not followed. A response over its cap is the instance not
+  answering.
+- **Requests made for a page** (a connection test, the entity list, a sensor check, the entity
+  check when a mapping is saved) run one at a time. One that has waited 10 s for its turn is
+  an `OwnerSensors` outage (503) reading "Home Assistant is busy with another request. Try
+  again in a moment.", so a burst of them cannot hold many capped responses in memory at once.
+  The scheduled read does not wait behind them. With no sign-in, a caller who keeps tests
+  running against a slow address can keep the owner waiting; that is part of what reaching the
+  API allows.
 - **Posted readings.** `POST /api/v1/sensor-readings` accepts one or more readings as
   `{"readings": [{"sensor": "Garden probe", "value": 61.2, "unit": "°F", "observed_at":
   "2026-11-24T15:00:00Z"}]}`; `observed_at` is optional and defaults to when the request
@@ -324,6 +362,10 @@ a station id or a point as an argument and read no setting at all.
 
 | Decision | Chosen | Alternatives Considered | Rationale |
 |---|---|---|---|
+| Where the Home Assistant address may point | Any host but a link-local one, checked again on what a name resolves to | Public addresses only; also refusing loopback; an allow-list in the environment | HLD decision: Home Assistant runs on the owner's network, often on the same machine. Link-local is never where an instance is and is the usual place for a cloud machine's metadata. Checking only the written address would let a name that resolves to a link-local one through. |
+| Shape of the Home Assistant address | Scheme, host, port and path prefix; the client appends its own fixed paths | Any URL, used as a prefix | A query or fragment would swallow the path the client appends and make the whole request the caller's choice. Credentials in the address would be stored and shown outside the write-only rule for secrets. |
+| Redirects | Followed within the origin asked, never off it | Never followed; followed anywhere | A source that redirects to its own canonical address is still that source. A redirect to another origin sends the next request, and for Home Assistant the token, wherever the answerer says. |
+| Response size | A cap per kind of response, enforced while reading | Trusting the declared length; no cap | A source, or whatever answers at a Home Assistant address, can send a body of any size, and a parsed body takes several times its size in memory. The caps sit far above any real response. |
 | Shape of a client | One per source, each returning rows in the record's units | One generic "provider" interface with per-source configuration | The sources share almost nothing: yearly fixed-width files, a REST API with per-element units, a grid POST. A common return type is the only abstraction that holds. |
 | USCRN access | The per-station yearly files | The network's update feed of all stations per hour | A lawn needs one to six stations. The yearly file serves backfill and updates with one parser, is no staler than the feed, and a conditional request makes an unchanged file free. |
 | Station history product | `hourly02` for basis stations, `daily01` for calibration stations | Hourly for all; daily for all | The record's coverage rule needs hours for a basis station. Calibration needs only daily soil, at a fortieth of the download. |

@@ -49,6 +49,37 @@ pub(super) async fn home_assistant(pool: &PgPool, answers: Vec<(u16, &'static st
         .unwrap();
 }
 
+/// Stores one reading for the sensor, as a posted or scheduled read would.
+async fn give_reading(pool: &PgPool, sensor_id: i64) {
+    let key = format!("sensor:{sensor_id}");
+    let all = crate::db::weather_queries::sources::all(pool)
+        .await
+        .unwrap();
+    let source = all
+        .into_iter()
+        .find(|s| s.key == key)
+        .expect("the sensor's source");
+    crate::db::weather_queries::sensors::record_reading(
+        pool,
+        source.id,
+        Input::SoilTemp10,
+        Utc::now() - Duration::minutes(5),
+        58.0,
+    )
+    .await
+    .unwrap();
+}
+
+async fn count(pool: &PgPool, table: &str) -> i64 {
+    let query = match table {
+        "sensor" => "SELECT count(*) FROM sensor",
+        "weather_source" => "SELECT count(*) FROM weather_source",
+        "weather_sensor_reading" => "SELECT count(*) FROM weather_sensor_reading",
+        other => panic!("no count for {other}"),
+    };
+    sqlx::query_scalar(query).fetch_one(pool).await.unwrap()
+}
+
 async fn first_for(pool: &PgPool, input: Input) -> String {
     let placed = plan::read(pool).await.unwrap();
     let first = placed.into_iter().find(|p| p.input == input).unwrap();
@@ -224,6 +255,8 @@ async fn a_mapping_can_be_changed_and_removed_and_removal_keeps_the_sensor(pool:
     let missing = change(9999, json!({"name": "X", "input": "humidity"})).await;
     assert_eq!(missing.expect_err("missing").0, StatusCode::NOT_FOUND);
 
+    // The probe has reported, so it has history to keep.
+    give_reading(&pool, probe).await;
     let left = delete_sensor(State(state.clone()), Path(probe))
         .await
         .unwrap()
@@ -282,4 +315,98 @@ async fn no_two_mapped_sensors_share_a_name(pool: PgPool) {
         "a sensor may keep its own name"
     );
     let _ = probe;
+}
+
+// @spec SETUP-MAP-015
+#[sqlx::test(migrations = "src/db/migrations")]
+async fn a_sensor_name_is_at_most_200_characters(pool: PgPool) {
+    let state = located(&pool).await;
+    let long = "n".repeat(201);
+    let (status, message) = map(&state, json!({"name": long, "input": "soil_temp_10"}))
+        .await
+        .expect_err("too long");
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(message, "The sensor name can be at most 200 characters.");
+    assert_eq!(count(&pool, "sensor").await, 0, "nothing was mapped");
+
+    let at_limit = format!("  {}  ", "é".repeat(200));
+    let probe = map(&state, json!({"name": at_limit, "input": "soil_temp_10"}))
+        .await
+        .unwrap()[0]
+        .id;
+    let request: ChangeRequest =
+        serde_json::from_value(json!({"name": "n".repeat(201), "input": "soil_temp_10"})).unwrap();
+    let renamed = put_sensor(State(state), Path(probe), Json(request))
+        .await
+        .unwrap_err();
+    let (status, message) = reply(renamed).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(message, "The sensor name can be at most 200 characters.");
+}
+
+// @spec SETUP-MAP-016
+#[sqlx::test(migrations = "src/db/migrations")]
+async fn a_sensor_that_never_reported_leaves_no_source_behind(pool: PgPool) {
+    let state = located(&pool).await;
+    let before = count(&pool, "weather_source").await;
+    // Mapped and replaced over and over without one reading.
+    for n in 0..5 {
+        let body = json!({"name": format!("Probe {n}"), "input": "soil_temp_10", "replace": true});
+        map(&state, body).await.unwrap();
+    }
+    assert_eq!(
+        count(&pool, "weather_source").await,
+        before + 1,
+        "only the mapped sensor's"
+    );
+
+    let last = map(
+        &state,
+        json!({"name": "Last", "input": "soil_temp_10", "replace": true}),
+    )
+    .await
+    .unwrap()[0]
+        .id;
+    let _left = delete_sensor(State(state.clone()), Path(last))
+        .await
+        .unwrap();
+    assert_eq!(
+        count(&pool, "weather_source").await,
+        before,
+        "its source went with it"
+    );
+    assert_eq!(
+        count(&pool, "sensor").await,
+        6,
+        "the rows stay, as the mark of having been mapped"
+    );
+}
+
+// @spec SETUP-MAP-016, SETUP-MAP-009
+#[sqlx::test(migrations = "src/db/migrations")]
+async fn a_replaced_sensor_that_has_reported_keeps_its_readings(pool: PgPool) {
+    let state = located(&pool).await;
+    let first = map(&state, json!({"name": "First", "input": "soil_temp_10"}))
+        .await
+        .unwrap()[0]
+        .id;
+    give_reading(&pool, first).await;
+    let sources_before = count(&pool, "weather_source").await;
+    map(
+        &state,
+        json!({"name": "Second", "input": "soil_temp_10", "replace": true}),
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        count(&pool, "sensor").await,
+        2,
+        "the replaced sensor's row stays"
+    );
+    assert_eq!(count(&pool, "weather_source").await, sources_before + 1);
+    assert_eq!(
+        count(&pool, "weather_sensor_reading").await,
+        1,
+        "and so does its reading"
+    );
 }

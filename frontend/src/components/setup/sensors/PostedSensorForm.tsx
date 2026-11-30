@@ -2,6 +2,7 @@ import { useState } from "react";
 import { mapSensor } from "../../../api/client";
 import { describeError } from "../../../api/errors";
 import { sharedStyles } from "../../../styles/shared";
+import { SENSOR_NAME_LIMIT } from "../../../types/sensors";
 import { exampleRequest, INPUT_CHOICES, mappingOf } from "../sensors";
 import { setupStyles as styles } from "../styles";
 
@@ -55,6 +56,7 @@ export default function PostedSensorForm({
 					<span style={styles.label}>Sensor name</span>
 					<input
 						style={styles.input}
+						maxLength={SENSOR_NAME_LIMIT}
 						value={name}
 						onChange={(e) => setName(e.target.value)}
 					/>

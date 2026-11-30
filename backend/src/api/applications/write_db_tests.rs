@@ -161,4 +161,11 @@ async fn frac_classes_are_stored_for_a_fungicide_only(pool: PgPool) {
     assert_eq!(save("Fungicide", "2026-05-02", Some(vec![])).await, None);
     assert_eq!(save("Fungicide", "2026-05-03", None).await, None);
     assert_eq!(save("Fertilizer", "2026-05-04", Some(premix)).await, None);
+    // A class sent again and again is stored once.
+    let mut repeated = vec![FracClass::Frac11, FracClass::Frac3];
+    repeated.extend(vec![FracClass::Frac11; 300]);
+    assert_eq!(
+        save("Fungicide", "2026-05-05", Some(repeated)).await,
+        Some(vec![FracClass::Frac11, FracClass::Frac3])
+    );
 }

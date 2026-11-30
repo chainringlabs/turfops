@@ -264,3 +264,14 @@ fn a_premix_counts_toward_rotation_for_each_class() {
     assert_eq!(advice.consecutive_same_class, 2);
     assert!(advice.rotation_warning.is_some());
 }
+
+// @spec DIS-MGMT-FRAC-001
+#[test]
+fn a_class_recorded_more_than_once_is_resolved_once() {
+    let mut app = make_fungicide_app(Some("Store-brand lawn fungicide"), 3);
+    let mut recorded = vec![FracClass::Frac11; 500];
+    recorded.insert(1, FracClass::Frac3);
+    recorded.push(FracClass::Frac3);
+    app.frac_classes = Some(recorded);
+    assert_eq!(classes_of(&app), vec![FracClass::Frac11, FracClass::Frac3]);
+}

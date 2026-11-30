@@ -1,6 +1,7 @@
 mod api;
 mod clock;
 mod config;
+mod contain;
 mod datasources;
 mod db;
 #[cfg(test)]
@@ -314,6 +315,16 @@ async fn main() -> anyhow::Result<()> {
     // Serve the React SPA, with client routes falling back to index.html.
     let static_dir = std::env::var("STATIC_DIR").unwrap_or_else(|_| "./static".to_string());
     let app = web::with_frontend(app, &PathBuf::from(&static_dir));
+    // Around everything: fixed headers, fault containment, allowed hosts, same-origin writes.
+    // @spec DEPLOY-GUARD-001, DEPLOY-GUARD-004
+    let app = web::guard::guarded(
+        app,
+        web::guard::Policy {
+            hosts: config.server.allowed_hosts.clone(),
+            cors_origin: config.server.cors_allowed_origin.clone(),
+            port: config.server.port,
+        },
+    );
 
     // Start server
     let addr = SocketAddr::new(

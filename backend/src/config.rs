@@ -4,6 +4,8 @@ use serde::Deserialize;
 use sqlx::postgres::PgConnectOptions;
 
 #[cfg(test)]
+mod allowed_hosts_tests;
+#[cfg(test)]
 mod cors_origin_tests;
 #[cfg(test)]
 mod defaults_tests;
@@ -130,6 +132,9 @@ pub struct ServerConfig {
     pub host: String,
     pub port: u16,
     pub cors_allowed_origin: Option<String>,
+    /// `ALLOWED_HOSTS`: names answered beside the home-network ones.
+    #[serde(default)]
+    pub allowed_hosts: crate::web::guard::AllowedHosts,
 }
 
 #[derive(Clone, Deserialize)]

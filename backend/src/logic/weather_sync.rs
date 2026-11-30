@@ -31,6 +31,10 @@ mod forecast_db_tests;
 #[cfg(all(test, feature = "db-tests"))]
 mod schedule_db_tests;
 #[cfg(all(test, feature = "db-tests"))]
+mod schedule_fault_db_tests;
+#[cfg(test)]
+mod schedule_fault_tests;
+#[cfg(all(test, feature = "db-tests"))]
 mod sensor_read_db_tests;
 
 /// Clients whose every outside source is unreachable (tests).

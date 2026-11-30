@@ -261,6 +261,8 @@ curl -X POST http://localhost:3000/api/v1/sensor-readings \
 | `SERVER_HOST` | Bind address | `0.0.0.0` |
 | `SERVER_PORT` | HTTP port | `3000` |
 | `STATIC_DIR` | Path to frontend static files | `/app/static` (in container) |
+| `ALLOWED_HOSTS` | Host names TurfOps answers for, comma-separated with no scheme or port. Needed only when you open TurfOps by a real domain (for example behind a reverse proxy). IP addresses, `localhost`, single-label names and names ending in `.local`, `.home.arpa` or `.internal` always work. A request for any other name gets a 403 telling you to add it here. `*` allows every name | *(empty)* |
+| `CORS_ALLOWED_ORIGIN` | An origin other than TurfOps's own that may call the API from a browser (the Vite dev server opened by a LAN address, for example) | *(empty)* |
 | `RUST_LOG` | Log level (`error`, `warn`, `info`, `debug`, `trace`) | `info` |
 
 ### Example `.env` File
@@ -301,6 +303,9 @@ OPENROUTER_API_KEY=your_openrouter_key_here
 
 # Posted sensor readings from hubs and scripts (optional; at least 32 characters)
 # SENSOR_TOKEN=your_generated_token_here
+
+# Host names TurfOps answers for when reached by a real domain (optional; comma-separated)
+# ALLOWED_HOSTS=lawn.example.com
 
 # Logging
 RUST_LOG=info

@@ -221,3 +221,43 @@ async fn omitted_fields_keep_their_stored_values_and_two_falses_restore(pool: Pg
     );
     assert!(row(&pool, "grub_control_2026").await.is_none());
 }
+
+// @spec APP-LOG-013, APP-FOLLOW-009
+#[sqlx::test(migrations = "src/db/migrations")]
+async fn a_stored_date_at_the_end_of_the_calendar_does_not_fail_the_feed(pool: PgPool) {
+    let state = fixed_state(pool.clone(), Clock::System).await;
+    let pid = lawn(&pool).await;
+    let today = state.clock.today();
+    let due = follow_up(&pool, pid, today, 0).await;
+    let broken = follow_up(&pool, pid, today, 1).await;
+    let id: i64 = broken.rsplit('_').next().unwrap().parse().unwrap();
+    // Another kind of work, so it cannot count as the first entry's re-application.
+    sqlx::query("UPDATE applications SET application_type = 'Fertilizer' WHERE id = $1")
+        .bind(id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    for (date, follow_up) in [
+        ("262142-12-31", "262142-12-31"),
+        ("2026-05-01", "262142-12-31"),
+    ] {
+        sqlx::query(
+            "UPDATE applications SET application_date = $2::date, follow_up_date = $3::date WHERE id = $1",
+        )
+        .bind(id)
+        .bind(date)
+        .bind(follow_up)
+        .execute(&pool)
+        .await
+        .unwrap();
+        let recs = list(&state, true).await;
+        assert!(
+            ids(&recs).contains(&due.as_str()),
+            "the rest of the feed still answers"
+        );
+        assert!(
+            !ids(&recs).contains(&broken.as_str()),
+            "no reminder for a date in 2100"
+        );
+    }
+}

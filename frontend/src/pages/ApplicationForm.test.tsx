@@ -96,6 +96,23 @@ async function save() {
 }
 
 describe("application form", () => {
+	// @spec APP-FORM-012
+	it("stops the product name at 200 characters and the notes at 5,000", async () => {
+		await openForm();
+		expect(screen.getByLabelText("Product Name")).toHaveAttribute(
+			"maxLength",
+			"200",
+		);
+		expect(screen.getByLabelText("Notes")).toHaveAttribute("maxLength", "5000");
+		// The same limit when the shelf has products and the picker shows its other field.
+		api.listProducts.mockResolvedValue([product(1)]);
+		document.body.innerHTML = "";
+		await openForm();
+		for (const input of document.querySelectorAll("#app-product-name")) {
+			expect(input).toHaveAttribute("maxLength", "200");
+		}
+	});
+
 	// @spec APP-FORM-001
 	it("defaults a new entry to today on the local calendar", async () => {
 		// Late evening west of UTC (or just after midnight east of it), the UTC date is

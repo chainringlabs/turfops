@@ -21,6 +21,12 @@ const PAUSE: Duration = Duration::from_secs(1);
 /// RCC-ACIS publishes no limits, so it is given more room.
 const ACIS_PAUSE: Duration = Duration::from_secs(2);
 const ACIS_HOST: &str = "rcc-acis.org";
+/// No public source's response comes near this.
+// @spec WX-SRC-REQ-009
+pub const RESPONSE_CAP: usize = 64 * 1024 * 1024;
+/// How many redirects within the origin asked are followed.
+// @spec WX-SRC-REQ-007
+pub const REDIRECT_LIMIT: usize = 5;
 
 /// The pause required between two requests to `host`.
 // @spec WX-SRC-REQ-003
@@ -50,30 +56,41 @@ type Turn = Arc<tokio::sync::Mutex<Option<Instant>>>;
 
 pub struct Outside {
     http: reqwest::Client,
+    /// How much of a response is read.
+    cap: usize,
     turns: Mutex<HashMap<String, Turn>>,
     paced: bool,
 }
 
 impl Outside {
     pub fn new() -> Self {
-        Self::build(true)
+        Self::build(true, None)
     }
 
     /// Without pauses between requests, for tests against a local stub.
     #[cfg(test)]
     pub fn unpaced() -> Self {
-        Self::build(false)
+        Self::build(false, None)
     }
 
-    fn build(paced: bool) -> Self {
+    /// As `unpaced`, reading responses no further than `cap` bytes.
+    #[cfg(test)]
+    pub fn unpaced_capped(cap: usize) -> Self {
+        Self::build(false, Some(cap))
+    }
+
+    // @spec WX-SRC-REQ-007, WX-SRC-REQ-009
+    fn build(paced: bool, cap: Option<usize>) -> Self {
         let http = reqwest::Client::builder()
             .user_agent(USER_AGENT)
+            .redirect(super::body::same_origin_redirects(REDIRECT_LIMIT))
             .connect_timeout(CONNECT_TIMEOUT)
             .timeout(REQUEST_TIMEOUT)
             .build()
             .expect("the HTTP client builds from constants");
         Self {
             http,
+            cap: cap.unwrap_or(RESPONSE_CAP),
             turns: Mutex::new(HashMap::new()),
             paced,
         }
@@ -102,7 +119,7 @@ impl Outside {
                     .and_then(|value| value.to_str().ok())
                     .and_then(|text| DateTime::parse_from_rfc2822(text).ok())
                     .map(|stamp| stamp.with_timezone(&Utc));
-                let text = response.text().await.map_err(|e| failure(url, e))?;
+                let text = self.text(url, response).await?;
                 Ok(Fetched::Body {
                     text,
                     last_modified,
@@ -123,12 +140,21 @@ impl Outside {
         let request = self.http.post(url).json(body).timeout(timeout);
         let response = self.send(url, request).await?;
         let status = response.status();
-        let text = response.text().await.map_err(|e| failure(url, e))?;
+        let text = self.text(url, response).await?;
         if status.is_success() {
             Ok(text)
         } else {
             Err(format!("{url} answered {status}: {text}"))
         }
+    }
+
+    /// The response's text, read no further than the cap.
+    // @spec WX-SRC-REQ-008
+    async fn text(&self, url: &str, response: reqwest::Response) -> Result<String, String> {
+        let body = super::body::read_capped(response, self.cap)
+            .await
+            .map_err(|unread| format!("{url}: {unread}"))?;
+        Ok(String::from_utf8_lossy(&body).into_owned())
     }
 
     /// Sends one request once its host's turn comes round. No retry: a failure is returned.
@@ -166,5 +192,7 @@ fn failure(url: &str, error: reqwest::Error) -> String {
     format!("{url}: {}", error.without_url())
 }
 
+#[cfg(test)]
+mod safety_tests;
 #[cfg(test)]
 mod tests;

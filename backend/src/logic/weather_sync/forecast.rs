@@ -279,6 +279,18 @@ impl ForecastKeeper {
         }
     }
 
+    /// A turn that panicked: kept as a failed fetch saying so, so the status shows it and
+    /// the forecast's own retry steps apply.
+    // @spec SYNC-SCHED-027
+    pub async fn faulted(&mut self, pool: &PgPool, said: &str, now: DateTime<Utc>) {
+        match chosen(pool).await {
+            Ok(choice) => {
+                self.keep(&choice, Outcome::Failed(said.to_string()), now);
+            }
+            Err(error) => tracing::warn!(?error, "could not read the forecast provider"),
+        }
+    }
+
     /// One turn: read the choice, and when due, fetch for the lawn's location and keep
     /// the outcome. A database error ends the turn without changing anything. Returns
     /// whether a forecast was fetched.

@@ -110,8 +110,21 @@ fn fungicide_classes(
     application_type: ApplicationType,
     classes: Option<Vec<FracClass>>,
 ) -> Option<Vec<FracClass>> {
-    classes.filter(|c| application_type == ApplicationType::Fungicide && !c.is_empty())
+    let classes =
+        classes.filter(|c| application_type == ApplicationType::Fungicide && !c.is_empty())?;
+    // Each class once, in the order first sent.
+    let mut once: Vec<FracClass> = Vec::new();
+    for class in classes {
+        if !once.contains(&class) {
+            once.push(class);
+        }
+    }
+    Some(once)
 }
+
+/// The longest product name and notes an entry may carry.
+pub const PRODUCT_NAME_LIMIT: usize = 200;
+pub const NOTES_LIMIT: usize = 5000;
 
 // @spec APP-API-003, APP-API-008, APP-DUP-002
 pub async fn create_application(

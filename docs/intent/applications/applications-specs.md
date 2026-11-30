@@ -40,6 +40,7 @@ Design: [applications-design.md](applications-design.md). Prefix `APP`. Facets: 
 - [x] **APP-LOG-010**: An application shall store no weather snapshot: the `applications` table shall have no weather snapshot columns and the application request and response shall have no `weather_snapshot` field, because the weather record holds the conditions for any application date.
 - [x] **APP-LOG-011**: When a landscape plant is deleted, the delete shall succeed whatever applications were logged against the plant, and no application duplicate key shall reject it.
 - [x] **APP-LOG-012**: When `PUT /api/v1/applications/:id` updates an entry whose plant was deleted (stored with a plant-required type and no plant), the system shall accept the update without a plant while the type stays the same, so a deleted plant's entries remain editable history.
+- [x] **APP-LOG-013**: Every read of the application log, the last-used date of an inventory suggestion included, shall return a stored application date or follow-up date before 2000-01-01 as 2000-01-01 and one after 2100-12-31 as 2100-12-31, so that no consumer receives a date outside that window; it shall not leave the entry out, and shall sort and filter by the stored date.
 
 ## Duplicate key
 
@@ -61,6 +62,8 @@ Design: [applications-design.md](applications-design.md). Prefix `APP`. Facets: 
 - [x] **APP-API-010**: If a `POST` or `PUT /api/v1/applications` request has a negative rate per 1,000 sq ft or coverage, or an N, P or K percentage above 100, then the system shall return 400 with a plain-language message naming the field and store nothing; an application date in the future shall be accepted.
 - [x] **APP-API-011**: If `DELETE /api/v1/applications/:id` names an application that does not exist, then the system shall return 404.
 - [x] **APP-API-012**: When `GET /api/v1/applications` is called with `scope=turf` or `scope=landscape`, the system shall return only the entries without or with a plant respectively, filtering in SQL before paging together with any `type` filter; if `scope` has any other value, then the system shall return 400.
+- [x] **APP-API-013**: `POST` and `PUT /api/v1/applications` shall place the application date and the follow-up date under the date window (DEPLOY-HTTP-015), naming them "date" and "follow-up date".
+- [x] **APP-API-014**: If a `POST` or `PUT /api/v1/applications` request has a product name longer than 200 characters or notes longer than 5,000 characters, then the system shall answer 400 naming "product name" or "notes" and its limit (DEPLOY-HTTP-014).
 
 ## Shelf-product link
 
@@ -68,10 +71,11 @@ Design: [applications-design.md](applications-design.md). Prefix `APP`. Facets: 
 - [x] **APP-LINK-002**: If an application create or update request carries a `product_id` whose category does not accept the application type (Product inventory's `ProductCategory::accepts`), then the system shall return 400 `<name> is a <category> product and cannot be logged as <type>`.
 - [x] **APP-LINK-003**: When an application create or update request links a shelf product, the system shall store the request's product name when it is non-blank and otherwise copy the product's name onto the application.
 - [x] **APP-LINK-004**: When a shelf product is deleted, the system shall set `product_id` to null on its applications and keep each row's copied product name, so a product rename or delete never rewrites the log.
+- [x] **APP-LINK-005**: When the system fills an application's product name from a shelf product whose name is longer than 200 characters, it shall store the first 200 characters.
 
 ## FRAC classes on the entry
 
-- [x] **APP-FRAC-001**: When creating or updating an application, the system shall store `frac_classes` only for a Fungicide entry, as a list (several for a premix), and shall store an absent or empty list, or any classes sent with another type, as null (not recorded).
+- [x] **APP-FRAC-001**: When creating or updating an application, the system shall store `frac_classes` only for a Fungicide entry, as a list (several for a premix) holding each class once in the order first sent, and shall store an absent or empty list, or any classes sent with another type, as null (not recorded).
 - [x] **APP-FRAC-002**: While the application form's type is Fungicide, the form shall show a FRAC class checkbox grid of the options from `GET /api/v1/frac-classes`, with each class's example products as its tooltip.
 - [x] **APP-FRAC-003**: When the product name in the application form changes, the FRAC picker shall, after a 300 ms pause, look the name up and tick the matched classes, unless the entry already has recorded classes, a shelf product was picked, or the owner has ticked or unticked a box.
 - [x] **APP-FRAC-004**: While the application form's product name is non-empty, the lookup matched no class and no box is ticked, the FRAC picker shall warn that TurfOps doesn't recognize the product and that without a class the application can't count toward disease protection or fungicide rotation.
@@ -87,6 +91,7 @@ Design: [applications-design.md](applications-design.md). Prefix `APP`. Facets: 
 - [x] **APP-FOLLOW-006**: Each follow-up reminder shall carry the data points Target, Original and Follow-up, plus Product when the application names one, all sourced Manual, and the action "Re-apply <type> to <target> and log it under Applications so this reminder clears."
 - [x] **APP-FOLLOW-007**: A follow-up reminder shall declare no product need and state no amount or rate.
 - [x] **APP-FOLLOW-008**: When `PUT /api/v1/applications/:id` changes or clears an application's follow-up date, the system shall delete the saved answer (dismissed / addressed) for `application_followup_<application id>`, so the reminder for the new date starts unanswered.
+- [x] **APP-FOLLOW-009**: The follow-up reminder source shall compute its lead-in and stale dates with checked arithmetic; if either cannot be computed for an application, then it shall emit nothing for that application and go on to the next.
 
 ## Applications page list
 
@@ -109,6 +114,7 @@ Design: [applications-design.md](applications-design.md). Prefix `APP`. Facets: 
 - [x] **APP-FORM-009**: When an application saves and the shelf product picked in that form session is marked Out, the form shall ask "<name> is marked Out in your inventory. Mark it In stock?" and on yes mark it In stock; the form shall change no other stock state.
 - [x] **APP-FORM-010**: When the owner changes the type in the application form and the linked shelf product's category does not accept the new type (Product inventory's `categoriesFor`), the form shall drop the product link, keeping the product name as free text.
 - [x] **APP-FORM-011**: If marking the product In stock fails after the application form's save succeeded, then the form shall treat the entry as saved (close the form and refresh the list) and report the stock failure on its own, so the entry is never submitted twice.
+- [x] **APP-FORM-012**: The application form shall not let the owner type more than 200 characters into the product name or more than 5,000 into the notes.
 
 ## Settings page
 

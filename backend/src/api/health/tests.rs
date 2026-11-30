@@ -16,7 +16,7 @@ async fn health_reports_status_version_database_sources_forecast_and_mcp() {
         keys.sort();
         assert_eq!(
             keys,
-            ["database", "forecast", "mcp", "sources", "status", "version"]
+            ["database", "forecast", "mcp", "schedule", "sources", "status", "version"]
         );
         assert_eq!(json["version"], env!("CARGO_PKG_VERSION"));
         assert_eq!(json["mcp"], mcp);

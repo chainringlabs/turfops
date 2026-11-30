@@ -99,3 +99,18 @@ async fn renaming_or_deleting_a_product_never_rewrites_the_log(pool: PgPool) {
         "the name stays"
     );
 }
+
+// @spec APP-LINK-005
+#[sqlx::test(migrations = "src/db/migrations")]
+async fn a_name_copied_from_the_shelf_is_cut_to_the_logs_limit(pool: PgPool) {
+    let lawn_id = lawn(&pool).await;
+    let long = format!("{}{}", "é".repeat(200), "tail".repeat(20));
+    let id = product(&pool, lawn_id, &long, ProductCategory::Fertilizer).await;
+    let state = state(&pool).await;
+    let mut req = request("Fertilizer", "2026-05-01");
+    req.product_id = Some(id);
+    let (_, Json(app)) = create_application(State(state), Json(req)).await.unwrap();
+    let row = stored(&pool, app.id).await;
+    assert_eq!(row.product_name.as_deref(), Some("é".repeat(200).as_str()));
+    assert_eq!(row.product_id, Some(id));
+}

@@ -41,6 +41,29 @@ fn parsed<T: std::str::FromStr>(
     }
 }
 
+/// `ALLOWED_HOSTS`: the names the request guard answers for beside the home-network ones.
+// @spec DEPLOY-CONFIG-018
+fn allowed_hosts(
+    raw: Option<String>,
+    warnings: &mut Vec<String>,
+) -> crate::web::guard::AllowedHosts {
+    let (hosts, ignored) =
+        crate::web::guard::AllowedHosts::parse(raw.as_deref().unwrap_or_default());
+    if hosts.any {
+        warnings.push(
+            "ALLOWED_HOSTS=* answers for every host name; list the names TurfOps is reached by \
+             unless a proxy in front of it refuses unknown ones."
+                .to_string(),
+        );
+    }
+    for entry in ignored {
+        warnings.push(format!(
+            "ALLOWED_HOSTS entry {entry:?} isn't a host name (no scheme, port or path); ignoring it."
+        ));
+    }
+    hosts
+}
+
 /// `CORS_ALLOWED_ORIGIN`: blank = unset, `*` = any, otherwise exactly an http(s) origin
 /// (scheme, host, optional port, nothing after). Anything else stops startup.
 // @spec UI-SRV-009
@@ -161,6 +184,7 @@ pub fn from_vars(get: Lookup) -> Result<(Config, Vec<String>)> {
                 .to_string(),
             port: parsed(get, "SERVER_PORT", 3000, "3000", w),
             cors_allowed_origin: cors_origin(var(get, "CORS_ALLOWED_ORIGIN"))?,
+            allowed_hosts: allowed_hosts(var(get, "ALLOWED_HOSTS"), w),
         },
         database: DatabaseConfig {
             host: env_or(get, "DATABASE_HOST", "localhost"),

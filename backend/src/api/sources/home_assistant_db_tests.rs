@@ -68,24 +68,96 @@ async fn a_connection_is_stored_shown_without_its_token_and_forgotten(pool: PgPo
         .is_none());
 }
 
+const ADDRESS_ONLY: &str = "Enter only the address Home Assistant answers at, like \
+http://homeassistant.local:8123, with no user name, password or anything after a ? or #.";
+const CANNOT_BE_USED: &str = "That address can't be used for Home Assistant.";
+
 // @spec SETUP-HA-003
 #[sqlx::test(migrations = "src/db/migrations")]
-async fn an_address_that_is_not_http_or_https_is_refused_and_nothing_is_stored(pool: PgPool) {
+async fn an_address_that_does_not_fit_the_rule_is_refused_and_nothing_is_stored(pool: PgPool) {
     let state = state(&pool).await;
-    let (status, message) = connect(&state, "homeassistant.local:8123")
-        .await
-        .err()
-        .unwrap();
-    assert_eq!(status, StatusCode::BAD_REQUEST);
-    assert!(
-        message.contains("starts with http:// or https://"),
-        "{message}"
-    );
+    let cases = [
+        ("homeassistant.local:8123", CANNOT_BE_USED),
+        ("ftp://homeassistant.local", CANNOT_BE_USED),
+        ("http://169.254.169.254", CANNOT_BE_USED),
+        ("http://[fe80::1]:8123", CANNOT_BE_USED),
+        ("http://homeassistant.local:8123/ha/../x", CANNOT_BE_USED),
+        ("http://owner:secret@homeassistant.local:8123", ADDRESS_ONLY),
+        ("http://homeassistant.local:8123/?next=1", ADDRESS_ONLY),
+        ("http://homeassistant.local:8123/#top", ADDRESS_ONLY),
+    ];
+    for (address, sentence) in cases {
+        let (status, message) = connect(&state, address).await.err().unwrap();
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{address}");
+        assert_eq!(message, sentence, "{address}");
+        // A test of the same address is refused the same way, and asks nobody.
+        let body = serde_json::json!({"address": address, "token": TOKEN});
+        let (status, message) = test(&state, body).await.err().unwrap();
+        assert_eq!(
+            (status, message.as_str()),
+            (StatusCode::BAD_REQUEST, sentence),
+            "{address}"
+        );
+    }
     assert!(
         !setup_queries::credential_ever_stored(&pool, Service::HomeAssistant)
             .await
             .unwrap()
     );
+}
+
+// @spec SETUP-HA-006, WX-SRC-HA-021
+#[sqlx::test(migrations = "src/db/migrations")]
+async fn a_test_answered_with_a_redirect_elsewhere_names_the_address_to_enter(pool: PgPool) {
+    use crate::test_support::{ok_with, redirect_to, stub_http_script};
+    let state = state(&pool).await;
+    let (elsewhere, mut elsewhere_saw) =
+        stub_http_script(vec![ok_with(CONFIG.as_bytes(), true)]).await;
+    let (base, _asked) =
+        stub_http_script(vec![redirect_to(&format!("{elsewhere}/api/config"))]).await;
+    let body = serde_json::json!({"address": base, "token": TOKEN});
+    let (status, message) = test(&state, body).await.err().unwrap();
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(
+        message,
+        format!(
+            "Home Assistant answered with a redirect to {elsewhere}. Enter that address instead."
+        )
+    );
+    assert!(
+        elsewhere_saw.try_recv().is_err(),
+        "the redirect was followed"
+    );
+}
+
+// @spec SETUP-CRED-005
+#[sqlx::test(migrations = "src/db/migrations")]
+async fn a_stored_address_that_does_not_fit_is_not_shown_and_not_asked(pool: PgPool) {
+    use crate::db::setup_queries::Credential;
+    use crate::test_support::{ok_with, stub_http_script};
+    let state = state(&pool).await;
+    let (base, mut asked) = stub_http_script(vec![ok_with(CONFIG.as_bytes(), true)]).await;
+    let with_login = base.replace("http://", "http://owner:secret@");
+    let held = Credential {
+        address: Some(with_login),
+        secret: TOKEN.into(),
+    };
+    setup_queries::store_credential(&pool, Service::HomeAssistant, &held)
+        .await
+        .unwrap();
+
+    let view = get_connection(State(state.clone())).await.unwrap().0;
+    assert!(view.connected, "a connection is set");
+    assert_eq!(view.address, None, "its address is not returned");
+    assert!(!serde_json::to_string(&view).unwrap().contains("secret"));
+
+    let (status, message) = test(&state, serde_json::json!({})).await.err().unwrap();
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(
+        message,
+        crate::datasources::homeassistant::connection::STORED_ADDRESS_UNUSABLE
+    );
+    assert!(asked.try_recv().is_err(), "the stored address was asked");
 }
 
 async fn test(
@@ -226,4 +298,28 @@ async fn connections_in_the_environment_are_imported_once_and_never_again(pool: 
         .await
         .unwrap();
     assert!(fresh.is_empty());
+}
+
+// @spec SETUP-CRED-006
+#[sqlx::test(migrations = "src/db/migrations")]
+async fn an_address_in_the_environment_that_does_not_fit_is_not_imported(pool: PgPool) {
+    for address in [
+        "http://owner:secret@ha.example:8123",
+        "http://169.254.169.254",
+        "ha.example",
+    ] {
+        let ha = Some((address, TOKEN));
+        let imported = setup_queries::import_once(&pool, ha, None).await.unwrap();
+        assert!(imported.is_empty(), "{address}");
+        assert!(
+            !setup_queries::credential_ever_stored(&pool, Service::HomeAssistant)
+                .await
+                .unwrap(),
+            "{address}: no row is made"
+        );
+        let warning = setup_queries::seed_refusal(address).expect(address);
+        assert!(warning.contains("HA_URL"), "{warning}");
+        assert!(!warning.contains("secret"), "{warning}");
+    }
+    assert_eq!(setup_queries::seed_refusal("http://ha.example:8123"), None);
 }
