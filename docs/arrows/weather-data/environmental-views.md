@@ -4,7 +4,7 @@ Environmental Views — leaf segment `WX-VIEW` under the `weather-data` sub-HLD.
 
 ## Status
 
-**OK** — audited 2026-11-28 (git SHA `92f4d75`): all 26 active specs implemented; 25 cited by a test, 24 cited in code.
+**OK** — audited 2026-11-30 (git SHA `25c4011`): all 26 active specs implemented; 25 cited by a test, 24 cited in code.
 
 ## References
 
@@ -100,8 +100,8 @@ Derived from the spec file and a `@spec` scan; regenerate, don't hand-edit.
 - None.
 
 ### Should Fix
-- Add a test citing WX-VIEW-PAGE-013.
 - Annotate the code behind WX-VIEW-STATUS-002, WX-VIEW-PAGE-013.
+- Add a test citing WX-VIEW-PAGE-013.
 
 ### Nice to Have
 - None.

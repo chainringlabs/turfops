@@ -32,6 +32,7 @@ fn message_of(payload: &(dyn std::any::Any + Send)) -> String {
 }
 
 /// `work`'s value, or the message of the panic that ended it.
+// @spec DEPLOY-GUARD-002, SYNC-SCHED-024
 pub async fn caught<T>(work: impl Future<Output = T>) -> Result<T, String> {
     Caught(Box::pin(work)).await
 }

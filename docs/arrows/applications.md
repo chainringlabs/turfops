@@ -4,7 +4,7 @@ Applications — leaf segment `APP` under the root HLD.
 
 ## Status
 
-**OK** — audited 2026-11-28 (git SHA `92f4d75`): all 82 active specs implemented; 81 cited by a test, 81 cited in code.
+**OK** — audited 2026-11-30 (git SHA `25c4011`): all 88 active specs implemented; 87 cited by a test, 87 cited in code.
 
 ## References
 
@@ -15,7 +15,7 @@ Applications — leaf segment `APP` under the root HLD.
 - [docs/intent/applications/applications-design.md](../intent/applications/applications-design.md)
 
 ### EARS
-- [docs/intent/applications/applications-specs.md](../intent/applications/applications-specs.md) (82 specs, prefix `APP`)
+- [docs/intent/applications/applications-specs.md](../intent/applications/applications-specs.md) (88 specs, prefix `APP`)
 
 ### Related docs
 - [docs/agronomy-methods.md](../agronomy-methods.md)
@@ -29,6 +29,7 @@ Applications — leaf segment `APP` under the root HLD.
 - [backend/src/api/applications/write_db_tests.rs](../../backend/src/api/applications/write_db_tests.rs)
 - [backend/src/api/profile/db_tests.rs](../../backend/src/api/profile/db_tests.rs)
 - [backend/src/api/profile/route_tests.rs](../../backend/src/api/profile/route_tests.rs)
+- [backend/src/api/recommendations/db_tests.rs](../../backend/src/api/recommendations/db_tests.rs)
 - [backend/src/config/location_seed_tests.rs](../../backend/src/config/location_seed_tests.rs)
 - [backend/src/config/startup_profile_db_tests.rs](../../backend/src/config/startup_profile_db_tests.rs)
 - [backend/src/db/db_tests.rs](../../backend/src/db/db_tests.rs)
@@ -56,6 +57,7 @@ Applications — leaf segment `APP` under the root HLD.
 - [backend/src/db/migrations/20261011000100_applications_cleanup.sql](../../backend/src/db/migrations/20261011000100_applications_cleanup.sql)
 - [backend/src/db/plant_queries.rs](../../backend/src/db/plant_queries.rs)
 - [backend/src/db/product_queries.rs](../../backend/src/db/product_queries.rs)
+- [backend/src/db/product_queries/link.rs](../../backend/src/db/product_queries/link.rs)
 - [backend/src/db/queries.rs](../../backend/src/db/queries.rs)
 - [backend/src/error.rs](../../backend/src/error.rs)
 - [backend/src/logic/follow_up.rs](../../backend/src/logic/follow_up.rs)
@@ -94,18 +96,18 @@ Derived from the spec file and a `@spec` scan; regenerate, don't hand-edit.
 | Facet | Spec IDs | Implemented | Deferred | Gaps | `@spec` in code | `@spec` in tests |
 |---|---|---|---|---|---|---|
 | PROF | APP-PROF-001 – APP-PROF-019 | 19 | 0 | 0 | 18 | 18 |
-| LOG | APP-LOG-001 – APP-LOG-012 | 12 | 0 | 0 | 12 | 12 |
+| LOG | APP-LOG-001 – APP-LOG-013 | 13 | 0 | 0 | 13 | 13 |
 | DUP | APP-DUP-001 – APP-DUP-003 | 3 | 0 | 0 | 3 | 3 |
-| API | APP-API-001 – APP-API-012 | 12 | 0 | 0 | 12 | 12 |
-| LINK | APP-LINK-001 – APP-LINK-004 | 4 | 0 | 0 | 4 | 4 |
+| API | APP-API-001 – APP-API-014 | 14 | 0 | 0 | 14 | 14 |
+| LINK | APP-LINK-001 – APP-LINK-005 | 5 | 0 | 0 | 5 | 5 |
 | FRAC | APP-FRAC-001 – APP-FRAC-005 | 5 | 0 | 0 | 5 | 5 |
-| FOLLOW | APP-FOLLOW-001 – APP-FOLLOW-008 | 8 | 0 | 0 | 8 | 8 |
+| FOLLOW | APP-FOLLOW-001 – APP-FOLLOW-009 | 9 | 0 | 0 | 9 | 9 |
 | LIST | APP-LIST-001 – APP-LIST-005 | 5 | 0 | 0 | 5 | 5 |
-| FORM | APP-FORM-001 – APP-FORM-011 | 11 | 0 | 0 | 11 | 11 |
+| FORM | APP-FORM-001 – APP-FORM-012 | 12 | 0 | 0 | 12 | 12 |
 | SET | APP-SET-001 – APP-SET-003 | 3 | 0 | 0 | 3 | 3 |
-| **Total** | | **82** | **0** | **0** | **81** | **81** |
+| **Total** | | **88** | **0** | **0** | **87** | **87** |
 
-**Summary:** 82 of 82 active specs implemented; 0 deferred; 81 implemented specs cited by a test, 1 not.
+**Summary:** 88 of 88 active specs implemented; 0 deferred; 87 implemented specs cited by a test, 1 not.
 
 ## Key Findings
 
@@ -118,8 +120,8 @@ Derived from the spec file and a `@spec` scan; regenerate, don't hand-edit.
 - None.
 
 ### Should Fix
-- Add a test citing APP-PROF-019.
 - Annotate the code behind APP-PROF-019.
+- Add a test citing APP-PROF-019.
 
 ### Nice to Have
 - None.

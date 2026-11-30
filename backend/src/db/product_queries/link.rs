@@ -14,6 +14,8 @@ pub struct LoggedProductSuggestion {
     pub application_types: Vec<String>,
 }
 
+// The last-used date is returned inside the log's date window, like every read of the log.
+// @spec APP-LOG-013
 pub async fn logged_product_suggestions(
     pool: &PgPool,
     profile_id: i64,
