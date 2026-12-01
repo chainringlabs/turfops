@@ -36,8 +36,8 @@ fn the_stack_is_postgres_and_the_app_both_restarting() {
     let app = service("app");
     assert!(
         db.iter()
-            .any(|l| l.trim().starts_with("image: postgres:18-alpine@sha256:")),
-        "postgres:18-alpine pinned by digest"
+            .any(|l| l.trim().starts_with("image: postgres:19-alpine@sha256:")),
+        "postgres:19-alpine pinned by digest"
     );
     assert!(has(&db, "POSTGRES_DB: turfops") && has(&db, "POSTGRES_USER: turfops"));
     assert!(has(&db, "- turfops_data:/var/lib/postgresql"));

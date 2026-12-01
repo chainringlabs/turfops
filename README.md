@@ -49,7 +49,7 @@ A containerized web application for tracking lawn care activities and providing 
 │  └─────────────────────────────────┼───────────────┘  │
 │                                    │                   │
 │  ┌─────────────────┐               │                   │
-│  │ PostgreSQL 18   │◄──────────────┘                   │
+│  │ PostgreSQL 19   │◄──────────────┘                   │
 │  │ (app data)      │                                   │
 │  └─────────────────┘                                   │
 └───────────────────────────────────────────────────────┘
@@ -63,7 +63,7 @@ A containerized web application for tracking lawn care activities and providing 
 
 - **Backend**: Rust + Axum + sqlx (PostgreSQL)
 - **Frontend**: React 19 + TypeScript + Vite
-- **Database**: PostgreSQL 18 (app data)
+- **Database**: PostgreSQL 19 in the example stack; 18 and 19 are supported
 - **Weather data**: fetched by the app from public weather services into PostgreSQL
 - **Deployment**: container image; example Docker Compose stack
 
@@ -123,7 +123,7 @@ docker compose up -d
 
 This starts two containers:
 - **app** — TurfOps web application on port 3000
-- **db** — PostgreSQL 18 database with persistent volume
+- **db** — PostgreSQL 19 database with persistent volume
 
 ### 3. Open in Browser
 
@@ -140,6 +140,39 @@ Data persists in the `turfops_data` Docker volume. To fully reset, add `-v`:
 ```bash
 docker compose down -v
 ```
+
+### Upgrading PostgreSQL
+
+TurfOps runs on PostgreSQL 18 and 19. The example stack uses 19.
+
+The PostgreSQL image keeps its data in a folder named for its major version (`18/docker`, `19/docker`) inside the `turfops_data` volume, and an image of a new major does not convert the old folder. Over a volume that holds PostgreSQL 18 data, the PostgreSQL 19 image refuses to start: `docker compose logs db` shows an error naming `/var/lib/postgresql/18/docker`, and the app waits for a database that never becomes healthy. Your data is safe. To carry it over:
+
+```bash
+# 1. Stop the stack.
+docker compose down
+
+# 2. Find the volume (its name ends in turfops_data) and use that name below.
+docker volume ls
+
+# 3. Start PostgreSQL 18 over that volume and dump the database.
+docker run -d --name turfops-pg18 -v turfops_turfops_data:/var/lib/postgresql postgres:18-alpine
+docker exec turfops-pg18 pg_isready -U turfops   # repeat until it accepts connections
+docker exec turfops-pg18 pg_dump -U turfops -Fc turfops > turfops.dump
+docker stop turfops-pg18 && docker rm turfops-pg18
+
+# 4. Move the PostgreSQL 18 data aside inside the volume (it is kept, in old/18).
+docker run --rm -v turfops_turfops_data:/var/lib/postgresql postgres:18-alpine \
+  sh -c 'mkdir -p /var/lib/postgresql/old && mv /var/lib/postgresql/18 /var/lib/postgresql/old/18'
+
+# 5. Start the database on PostgreSQL 19 and restore the dump into it.
+docker compose up -d db
+docker compose exec -T db pg_restore -U turfops -d turfops --clean --if-exists < turfops.dump
+
+# 6. Start the app.
+docker compose up -d
+```
+
+The PostgreSQL 18 data stays in the volume under `old/18`, and `turfops.dump` is a second copy of it.
 
 ## Environment Variables
 
@@ -406,7 +439,7 @@ RUST_LOG=info
 
 - Rust 1.88+
 - Node.js 20.19+ or 22.12+
-- PostgreSQL 18 (or use `docker compose up db` for just the database)
+- PostgreSQL 18 or 19 (or use `docker compose up db` for just the database)
 
 ### Backend
 

@@ -19,15 +19,16 @@ Design: [deployment-design.md](deployment-design.md). Prefix `DEPLOY`. Facets: `
 
 ## Compose stack
 
-- [x] **DEPLOY-COMPOSE-001**: The example Compose stack (`docker-compose.yml`) shall run two services, `db` (`postgres:18-alpine` pinned by digest, database and user `turfops`, data on the named volume `turfops_data`) and `app` (built from the Dockerfile), both with `restart: unless-stopped`.
+- [x] **DEPLOY-COMPOSE-001**: The example Compose stack (`docker-compose.yml`) shall run two services, `db` (`postgres:19-alpine` pinned by digest, database and user `turfops`, data on the named volume `turfops_data`) and `app` (built from the Dockerfile), both with `restart: unless-stopped`.
 - [x] **DEPLOY-COMPOSE-002**: If `DB_PASSWORD` is unset or empty, then Compose shall refuse to start the stack; the one value shall feed both the `db` service's `POSTGRES_PASSWORD` and the `app` service's `DATABASE_PASSWORD`, written in the bare `${DB_PASSWORD:?}` form with no message (the message form trips the secret scanner).
 - [x] **DEPLOY-COMPOSE-003**: The Compose `app` service shall start only after the `db` service's health check (`pg_isready -U turfops`, every 5 s, 5 retries) passes.
 - [x] **DEPLOY-COMPOSE-005**: The Compose `app` service shall pass no `TZ` to the backend.
 - [x] **DEPLOY-COMPOSE-006**: The Compose `app` service shall pass every optional setting as `${KEY:-}` or `${KEY:-default}`, so a variable the host leaves unset reaches the backend as an empty string or the stated default; it shall fix `SERVER_HOST=0.0.0.0`, `SERVER_PORT=3000` and `STATIC_DIR=/app/static`, and default `RUST_LOG` to `info`.
 - [x] **DEPLOY-COMPOSE-007**: The Compose stack shall publish the app on host port 3000, and PostgreSQL on host port 5433 bound to the host's loopback interface only (`127.0.0.1:5433:5432`), so a local `cargo run` can use the Compose database but other machines on the network cannot reach it.
-- [x] **DEPLOY-COMPOSE-009**: The Compose `db` service shall mount its named volume `turfops_data` where the PostgreSQL 18 image keeps its data (the volume root `/var/lib/postgresql`, under which the image stores the cluster in `18/docker`), so a fresh `docker compose up` initializes the database and keeps it across container recreation.
+- [x] **DEPLOY-COMPOSE-009**: The Compose `db` service shall mount its named volume `turfops_data` where the PostgreSQL image keeps its data (the volume root `/var/lib/postgresql`, under which the image stores the cluster in a directory named for its major version, `19/docker`), so a fresh `docker compose up` initializes the database and keeps it across container recreation.
 - [x] **DEPLOY-COMPOSE-010**: The Compose `app` service shall pass `LAWN_LATITUDE` and `LAWN_LONGITUDE` as `${KEY:-}` with no default value, so a host that sets neither leaves the lawn without a location rather than at 0,0.
 - [x] **DEPLOY-COMPOSE-011**: The Compose `app` service shall mount no volume, and the stack of `db` and `app` shall be a complete installation that needs no other service and no file from the host.
+- [x] **DEPLOY-COMPOSE-012**: `README.md` shall state that a PostgreSQL image of a new major version refuses to start over an example stack's existing database, and shall give the steps that carry the data over, in this order: dump it with the earlier major's image, move the earlier cluster aside within the volume without deleting it, start the database on the new major, restore the dump.
 
 ## Configuration
 
@@ -66,6 +67,7 @@ Design: [deployment-design.md](deployment-design.md). Prefix `DEPLOY`. Facets: `
 - [x] **DEPLOY-START-005**: The backend shall issue database queries through sqlx's runtime API (no compile-time-checked query macros or offline query metadata), so the image and CI build without a database.
 - [x] **DEPLOY-START-006**: When the running backend receives SIGTERM, it shall stop accepting new connections, let in-flight requests finish, tell the fetch schedule to stop (SYNC-SCHED-010), and then exit.
 - [x] **DEPLOY-START-007**: If PostgreSQL is unreachable at startup, then the backend shall retry the connection with increasing backoff for about one minute, logging each failed attempt at WARN, before giving up.
+- [x] **DEPLOY-START-008**: The backend shall run on PostgreSQL 18 and on PostgreSQL 19: every migration shall apply and every query shall work on both.
 
 ## Router, middleware and error contract
 
@@ -115,7 +117,7 @@ Design: [deployment-design.md](deployment-design.md). Prefix `DEPLOY`. Facets: `
 
 ## CI, release and supply chain
 
-- [x] **DEPLOY-CI-001**: When code is pushed to `main` or a pull request targets `main`, CI shall run `cargo fmt --check`, `cargo clippy -- -D warnings` and `cargo test --features db-tests` (against a PostgreSQL 18 service) on the backend, and `npm ci` and `npm run lint` on the frontend (Node 26).
+- [x] **DEPLOY-CI-001**: When code is pushed to `main` or a pull request targets `main`, CI shall run `cargo fmt --check`, `cargo clippy -- -D warnings` and `cargo test --features db-tests` (the PostgreSQL-backed tests once against a PostgreSQL 19 service and once against a PostgreSQL 18 service, each image pinned by digest) on the backend, and `npm ci` and `npm run lint` on the frontend (Node 26).
 - [x] **DEPLOY-CI-002**: When code is pushed to `main` or a pull request targets `main`, CI shall run the organization's shared supply-chain scan against `frontend/package-lock.json` and `backend/Cargo.lock`: frontend install with `--ignore-scripts`, `npm audit signatures`, a Socket scan of `./frontend`, and an OSV scan of both lockfiles.
 - [x] **DEPLOY-CI-003**: Where the `SOCKET_SECURITY_API_KEY` secret is absent (bot-authored pull requests), the supply-chain scan shall skip the Socket step and still run its other checks.
 - [x] **DEPLOY-CI-004**: When a pull request targets `main`, the image workflow shall build the Docker image (including the frontend production build) after the supply-chain scan passes, without pushing it.
@@ -127,3 +129,4 @@ Design: [deployment-design.md](deployment-design.md). Prefix `DEPLOY`. Facets: `
 - [x] **DEPLOY-CI-010**: The backend's PostgreSQL-backed tests shall be compiled only with the `db-tests` Cargo feature, so `cargo test` without it needs no database; with it, each such test shall run against a fresh database with every migration applied, on the server `DATABASE_URL` names.
 - [x] **DEPLOY-CI-011**: When a pull request targets `main`, the supply-chain scan shall fail only on vulnerabilities the pull request introduces, by comparing OSV scans of its lockfiles with the base branch's; when code is pushed to `main`, and every Monday, the scan shall fail on any known vulnerability in either lockfile and shall also run `cargo-deny`'s advisory check, which additionally fails on unmaintained crates and yanked releases.
 - [x] **DEPLOY-CI-012**: On every run of the supply-chain scan, `cargo-deny` shall check the backend's crates against `backend/deny.toml`: licences restricted to an explicit allow-list, no wildcard version requirements, and no crate from a registry or git source other than crates.io.
+- [x] **DEPLOY-CI-013**: `renovate.json5` shall disable major updates for a `postgres` image whose current major is 18, the oldest the backend supports (DEPLOY-START-008), and shall leave every other update of it and every update of a `postgres` image on a newer major to the shared preset (DEPLOY-CI-007).

@@ -1,7 +1,7 @@
 # @spec DEPLOY-COMPOSE-001
 services:
   db:
-    image: postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
+    image: postgres:19-alpine@sha256:cac45fb483caee3668946088a1c0532db89d5285c28dbfeac889b4068296e06f
     restart: unless-stopped
     environment:
       POSTGRES_DB: turfops
@@ -15,7 +15,10 @@ services:
       - "127.0.0.1:5433:5432"
     volumes:
       # @spec DEPLOY-COMPOSE-009
-      # PostgreSQL 18 images keep the cluster under /var/lib/postgresql/18/docker.
+      # The image keeps the cluster in a directory named for its major version,
+      # under /var/lib/postgresql/19/docker.
+      # @spec DEPLOY-COMPOSE-012
+      # An image of a new major refuses to start over it: README, Upgrading PostgreSQL.
       - turfops_data:/var/lib/postgresql
     # @spec DEPLOY-COMPOSE-003
     healthcheck:
