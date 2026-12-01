@@ -110,22 +110,22 @@ Derived from the spec file and a `@spec` scan; regenerate, don't hand-edit.
 | Facet | Spec IDs | Implemented | Deferred | Gaps | `@spec` in code | `@spec` in tests |
 |---|---|---|---|---|---|---|
 | IMAGE | DEPLOY-IMAGE-001 – DEPLOY-IMAGE-010 | 10 | 0 | 0 | 10 | 10 |
-| COMPOSE | DEPLOY-COMPOSE-001 – DEPLOY-COMPOSE-011 | 9 | 0 | 0 | 9 | 9 |
+| COMPOSE | DEPLOY-COMPOSE-001 – DEPLOY-COMPOSE-012 | 10 | 0 | 0 | 10 | 10 |
 | CONFIG | DEPLOY-CONFIG-001 – DEPLOY-CONFIG-018 | 16 | 0 | 0 | 16 | 15 |
 | TZ | DEPLOY-TZ-001 – DEPLOY-TZ-008 | 6 | 0 | 0 | 6 | 6 |
-| START | DEPLOY-START-001 – DEPLOY-START-007 | 7 | 0 | 0 | 7 | 7 |
+| START | DEPLOY-START-001 – DEPLOY-START-008 | 8 | 0 | 0 | 8 | 8 |
 | HTTP | DEPLOY-HTTP-001 – DEPLOY-HTTP-015 | 13 | 0 | 0 | 13 | 12 |
 | GUARD | DEPLOY-GUARD-001 – DEPLOY-GUARD-012 | 12 | 0 | 0 | 12 | 12 |
 | HEALTH | DEPLOY-HEALTH-001 – DEPLOY-HEALTH-003 | 3 | 0 | 0 | 3 | 3 |
 | LOG | DEPLOY-LOG-001 – DEPLOY-LOG-004 | 4 | 0 | 0 | 4 | 3 |
-| CI | DEPLOY-CI-001 – DEPLOY-CI-012 | 12 | 0 | 0 | 12 | 2 |
-| **Total** | | **92** | **0** | **0** | **92** | **79** |
+| CI | DEPLOY-CI-001 – DEPLOY-CI-013 | 13 | 0 | 0 | 13 | 4 |
+| **Total** | | **95** | **0** | **0** | **95** | **83** |
 
-**Summary:** 92 of 92 active specs implemented; 0 deferred; 79 implemented specs cited by a test, 13 not.
+**Summary:** 95 of 95 active specs implemented; 0 deferred; 83 implemented specs cited by a test, 12 not.
 
 ## Key Findings
 
-1. **Implemented, no test cites it:** DEPLOY-CONFIG-016, DEPLOY-HTTP-013, DEPLOY-LOG-004, DEPLOY-CI-001, DEPLOY-CI-002, DEPLOY-CI-003, DEPLOY-CI-004, DEPLOY-CI-005, DEPLOY-CI-006, DEPLOY-CI-007, DEPLOY-CI-008, DEPLOY-CI-011, DEPLOY-CI-012.
+1. **Implemented, no test cites it:** DEPLOY-CONFIG-016, DEPLOY-HTTP-013, DEPLOY-LOG-004, DEPLOY-CI-002, DEPLOY-CI-003, DEPLOY-CI-004, DEPLOY-CI-005, DEPLOY-CI-006, DEPLOY-CI-007, DEPLOY-CI-008, DEPLOY-CI-011, DEPLOY-CI-012.
 
 ## Work Required
 
@@ -133,7 +133,7 @@ Derived from the spec file and a `@spec` scan; regenerate, don't hand-edit.
 - None.
 
 ### Should Fix
-- Add a test citing DEPLOY-CONFIG-016, DEPLOY-HTTP-013, DEPLOY-LOG-004, DEPLOY-CI-001, DEPLOY-CI-002, DEPLOY-CI-003, DEPLOY-CI-004, DEPLOY-CI-005, DEPLOY-CI-006, DEPLOY-CI-007, DEPLOY-CI-008, DEPLOY-CI-011, DEPLOY-CI-012.
+- Add a test citing DEPLOY-CONFIG-016, DEPLOY-HTTP-013, DEPLOY-LOG-004, DEPLOY-CI-002, DEPLOY-CI-003, DEPLOY-CI-004, DEPLOY-CI-005, DEPLOY-CI-006, DEPLOY-CI-007, DEPLOY-CI-008, DEPLOY-CI-011, DEPLOY-CI-012.
 
 ### Nice to Have
 - None.

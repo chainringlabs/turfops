@@ -39,7 +39,7 @@ npm test
 Notes on the gate:
 
 - Clippy runs with `-D warnings`. A warning fails the build.
-- The `db-tests` feature needs a throwaway PostgreSQL 18 instance; `CLAUDE.md` shows a one-line `docker run` for it. Plain `cargo test` runs the tests that need no database.
+- The `db-tests` feature needs a throwaway PostgreSQL instance (18 or 19); `CLAUDE.md` shows a one-line `docker run` for it. Plain `cargo test` runs the tests that need no database.
 
 ## Pull request expectations
 

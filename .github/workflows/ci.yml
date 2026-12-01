@@ -19,13 +19,27 @@ jobs:
     if: ${{ github.event_name != 'schedule' }}
     runs-on: ubuntu-latest
     services:
-      # Throwaway database for the `db-tests` suite; trust auth, reachable only from this job.
-      postgres:
-        image: postgres:18@sha256:eb63372c1e05c755f55fa30cbd07aecc443676fc6c0fa90b9002d01537841e1a
+      # Throwaway databases for the `db-tests` suite, one for each supported PostgreSQL
+      # major; trust auth, reachable only from this job.
+      # @spec DEPLOY-START-008
+      postgres19:
+        image: postgres:19@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
         env:
           POSTGRES_HOST_AUTH_METHOD: trust
         ports:
           - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      # The oldest supported major; Renovate holds it there (DEPLOY-CI-013).
+      postgres18:
+        image: postgres:18@sha256:eb63372c1e05c755f55fa30cbd07aecc443676fc6c0fa90b9002d01537841e1a
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5433:5432
         options: >-
           --health-cmd "pg_isready -U postgres"
           --health-interval 5s
@@ -50,10 +64,18 @@ jobs:
         working-directory: backend
         run: cargo clippy -- -D warnings
 
-      - name: Run tests (including PostgreSQL-backed tests)
+      - name: Run tests on PostgreSQL 19 (including PostgreSQL-backed tests)
         working-directory: backend
         env:
           DATABASE_URL: postgres://postgres@localhost:5432/postgres
+        run: cargo test --features db-tests
+
+      # Runs even when the step above failed, so the log shows which major broke.
+      - name: Run tests on PostgreSQL 18 (including PostgreSQL-backed tests)
+        if: ${{ !cancelled() }}
+        working-directory: backend
+        env:
+          DATABASE_URL: postgres://postgres@localhost:5433/postgres
         run: cargo test --features db-tests
 
   frontend:

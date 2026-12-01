@@ -8,6 +8,7 @@ const LOCK: &str = include_str!("../Cargo.lock");
 
 mod compose;
 mod image;
+mod postgres;
 #[cfg(unix)]
 mod shutdown;
 mod sources;
@@ -47,7 +48,8 @@ fn postgres_is_published_on_loopback_only() {
 
 // @spec DEPLOY-COMPOSE-009
 #[test]
-fn the_volume_mounts_where_postgres_18_keeps_its_data() {
+fn the_volume_mounts_where_the_postgres_image_keeps_its_data() {
+    assert!(COMPOSE.contains("under /var/lib/postgresql/19/docker.\n"));
     assert!(COMPOSE.contains("turfops_data:/var/lib/postgresql\n"));
     assert!(!COMPOSE.contains("/var/lib/postgresql/data"));
 }

@@ -8,17 +8,17 @@ Containerized web application for tracking lawn care activities with data-driven
 
 - Backend: Rust + Axum + sqlx (PostgreSQL)
 - Frontend: React 19 + TypeScript + Vite
-- Database: PostgreSQL 18 (app data)
+- Database: PostgreSQL (app data); 18 and 19 are supported and CI tests both; the example stack runs 19
 - External Data: NOAA USCRN and NCEI, USDA SCAN, PRISM / RCC-ACIS grids and Open-Meteo (fetched into the weather record), Home Assistant API, Open-Meteo / National Weather Service / OpenWeatherMap forecast APIs
-- Deployment: container image (distroless runtime ships `/usr/share/zoneinfo` for the host-default clock before a location is set; runs as `USER 65532:65532`; `HEALTHCHECK` runs `turfops-backend --healthcheck`, which probes its own `/api/v1/health`); example Docker Compose (app + PostgreSQL 18 on loopback `127.0.0.1:5433`, volume at `/var/lib/postgresql`). Startup retries an unreachable Postgres for about a minute; SIGTERM shuts down gracefully. Config is read through `config::load::from_vars`, which warns about every unusable value
+- Deployment: container image (distroless runtime ships `/usr/share/zoneinfo` for the host-default clock before a location is set; runs as `USER 65532:65532`; `HEALTHCHECK` runs `turfops-backend --healthcheck`, which probes its own `/api/v1/health`); example Docker Compose (app + PostgreSQL 19 on loopback `127.0.0.1:5433`, volume at `/var/lib/postgresql`). Startup retries an unreachable Postgres for about a minute; SIGTERM shuts down gracefully. Config is read through `config::load::from_vars`, which warns about every unusable value
 - Async Runtime: Tokio
 
 ## Commands
 
 ### Backend
 - `cd backend && cargo build` — Build backend
-- `cd backend && cargo test` — Run tests (1,191 tests; no database needed)
-- `cd backend && DATABASE_URL=postgres://postgres@127.0.0.1:5434/postgres cargo test --features db-tests` — All 1,535 tests, including the PostgreSQL-backed ones (`#[sqlx::test]`, a fresh migrated DB each; e.g. `docker run -d --name turfops-testdb -p 127.0.0.1:5434:5432 -e POSTGRES_HOST_AUTH_METHOD=trust postgres:18`)
+- `cd backend && cargo test` — Run tests (1,249 tests; no database needed)
+- `cd backend && DATABASE_URL=postgres://postgres@127.0.0.1:5434/postgres cargo test --features db-tests` — All 1,611 tests, including the PostgreSQL-backed ones (`#[sqlx::test]`, a fresh migrated DB each; e.g. `docker run -d --name turfops-testdb -p 127.0.0.1:5434:5432 -e POSTGRES_HOST_AUTH_METHOD=trust postgres:19`)
 - `cd backend && cargo run --release --features scoring -- score-estimate --cache <dir> --out src/logic/soil_estimate/scores.json` — Re-score the soil estimate against USCRN (downloads about 1,900 public files into `<dir>` on first run; re-run when the model, the calibration rule or a consumer's crossing rule changes)
 - `cd backend && cargo test live_ -- --ignored --test-threads=1` — One real request to each outside weather source (NOAA, RCC-ACIS, USDA, Open-Meteo, National Weather Service), to confirm the parsers still match what the services send; not part of the suite
 - `cd backend && DATABASE_URL=… cargo test --features db-tests live_schedule -- --ignored` — The fetch schedule's first passes for a new lawn against the real services, into the test database; not part of the suite
@@ -64,7 +64,7 @@ turfops/
 │       ├── pages/               # Dashboard, Applications, Inventory, Landscape, Calendar, Environmental, Recommendations, DiseaseRisk, Timing, SoilTests, SeasonalPlan, Sources, Setup, Settings
 │       └── components/          # Layout, Gauge, AlertCard, ProductPicker (application form ↔ shelf), InventoryBadge (on hand / need to buy chip), TrendChart, GddWidget, NitrogenBudgetWidget, SoilTempForecastWidget, PredictionChart, disease/ (TierBadge, RiskMeter, DailyRiskChart, DiseaseDetail, ManagementPanel, DiseaseRiskWidget), timing/ (StateBadge, WindowTimeline, WindowCard, SoilSeasonChart, SoilSeasonTable, TimingMethod, TimingWidget), profile/LawnProfileForm (Settings + setup step 4), sources/ (BasisLabel = shared basis label with mark, InputCard, SourcesTable, SourceStatusLine = the dashboard's status line, display.ts), environmental/GaugeCard + trendBasis (gauge + basis label; trend-chart basis spans, or "No source for this location"), setup/ (LocationStep, FoundStep, SensorsStep, LawnStep, HistoryStep + sensors/ HaConnection · EntityList · MapForm · PostedSensorForm · MappedSensors, display.ts, sensors.ts), inventory/ (StockBadge, AddProductForm, EditProductForm, CategoryFields, ProductRow, ProductDetails, LogSuggestions, ShoppingListPanel, useProductActions)
 ├── Dockerfile                   # Multi-stage: Node → Rust → slim runtime
-└── docker-compose.yml           # app + PostgreSQL 18
+└── docker-compose.yml           # app + PostgreSQL 19
 ```
 
 ## API Endpoints
