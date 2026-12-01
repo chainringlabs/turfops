@@ -29,11 +29,18 @@ fn api() -> Router {
         .layer(web::cors_layer(None, 3000))
 }
 
+/// A static directory holding the SPA's `index.html`, written once for the whole test
+/// process: tests run in parallel, and rewriting the file while another test is being
+/// served it can hand that test an empty page.
 fn spa_dir() -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!("turfops-mcp-spa-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    std::fs::write(dir.join("index.html"), "<title>TurfOps</title>").unwrap();
-    dir
+    static DIR: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
+    DIR.get_or_init(|| {
+        let dir = std::env::temp_dir().join(format!("turfops-mcp-spa-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("index.html"), "<title>TurfOps</title>").unwrap();
+        dir
+    })
+    .clone()
 }
 
 // @spec MCP-CFG-001
