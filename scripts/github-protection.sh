@@ -14,8 +14,8 @@ REPO="chainringlabs/turfops"
 
 # The repository's own protection on main. A PUT replaces it, so every field is stated:
 # - a PR is required, with no approvals (the owner is the only reviewer);
-# - the Backend, Frontend, Supply-chain and image-build jobs are required, up-to-date
-#   checks, because Renovate auto-merges dependency updates and nothing else would stop
+# - the Backend, Frontend, Supply-chain, image-build and workflow-lint jobs are required,
+#   up-to-date checks, because Renovate auto-merges dependency updates and nothing else would stop
 #   a red one;
 # - the owner keeps an emergency path (enforce_admins off): deployment design, Decisions;
 # - force-pushes and deleting main stay off.
@@ -26,7 +26,8 @@ PROTECTION='{
       { "context": "Backend (Rust)", "app_id": 15368 },
       { "context": "Frontend (React/TypeScript)", "app_id": 15368 },
       { "context": "Supply chain / Scan", "app_id": 15368 },
-      { "context": "image / Build", "app_id": 15368 }
+      { "context": "image / Build", "app_id": 15368 },
+      { "context": "Lint / Workflows", "app_id": 15368 }
     ]
   },
   "enforce_admins": false,
