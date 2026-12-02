@@ -33,6 +33,8 @@ Three stages, every base image pinned by digest (Renovate maintains the digests)
 
 **No install scripts.** The frontend stage installs with `--ignore-scripts`, the same policy as the supply-chain scan, so no package's lifecycle script runs in the image build. `frontend/.npmrc` sets the same policy (`ignore-scripts=true`) for every other npm install, with `min-release-age=7` so npm resolves no version published in the last seven days; the stage copies it in before `npm ci`. No dependency in the lockfile declares an install script; one that genuinely needs it would be named in the Dockerfile with the reason.
 
+**Crate publish age.** `backend/.cargo/config.toml` sets `registry.global-min-publish-age = "7 days"`, the Cargo counterpart of the npm setting: any cargo command that resolves versions (`cargo update`, `cargo add`, a build without `--locked`) considers no crate version published in the last seven days, from Cargo 1.100. The image build does not resolve at all: it copies `Cargo.lock` without a glob and builds with `--locked`, so it compiles exactly the locked versions or fails.
+
 **Native toolchain.** The build stage installs `tzdata` only so its files can be copied forward. No C++ compiler is needed.
 
 **Dependency caching.** `Cargo.toml` / `Cargo.lock` are copied first and built against a placeholder `main.rs` (`cargo build --release 2>/dev/null || true`), so the dependency layer is reused until the manifests change. The real `src/` is then copied and `touch src/main.rs` forces the crate itself to rebuild.

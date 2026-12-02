@@ -19,9 +19,11 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 # Copy manifests first for dependency caching
-COPY backend/Cargo.toml backend/Cargo.lock* ./
+# No glob on Cargo.lock: a missing lock fails the build instead of resolving
+# fresh versions here, outside the 7-day publish age (backend/.cargo/config.toml).
+COPY backend/Cargo.toml backend/Cargo.lock ./
 RUN mkdir src && echo 'fn main() { println!("placeholder"); }' > src/main.rs
-RUN cargo build --release 2>/dev/null || true
+RUN cargo build --release --locked 2>/dev/null || true
 RUN rm -rf src
 
 # Copy actual source and force recompile
@@ -32,7 +34,7 @@ COPY docs/timing-windows.md docs/agronomy-methods.md /docs/
 RUN touch src/main.rs
 
 # Build the application
-RUN cargo build --release
+RUN cargo build --release --locked
 
 # Stage 3: Runtime
 # @spec DEPLOY-IMAGE-002, DEPLOY-IMAGE-003, DEPLOY-IMAGE-005, DEPLOY-IMAGE-006
