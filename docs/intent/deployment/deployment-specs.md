@@ -8,7 +8,7 @@ Design: [deployment-design.md](deployment-design.md). Prefix `DEPLOY`. Facets: `
 
 - [x] **DEPLOY-IMAGE-001**: The Docker image shall be built in three stages (frontend build on Node, backend build on Rust, distroless runtime), with every base image pinned by digest.
 - [x] **DEPLOY-IMAGE-002**: The runtime image shall add to its base only the release backend binary, the built SPA at `/app/static` and the timezone database at `/usr/share/zoneinfo`, with no shell or package manager.
-- [x] **DEPLOY-IMAGE-003**: The runtime stage shall use the Chainguard `glibc-dynamic` base, which supplies the shared libraries the backend binary loads, and shall copy no shared library of its own.
+- [x] **DEPLOY-IMAGE-003**: The runtime stage shall use the Chainguard `glibc-dynamic` base, taken from the delayed copy `ghcr.io/chainringlabs/base/glibc-dynamic:aged`, which supplies the shared libraries the backend binary loads, and shall copy no shared library of its own.
 - [x] **DEPLOY-IMAGE-004**: The image's backend build stage shall copy `docs/timing-windows.md` and `docs/agronomy-methods.md` to `/docs/` before compiling, so the MCP server's embedded methodology resources resolve, and `.dockerignore` shall leave `docs/*.md` in the build context.
 - [x] **DEPLOY-IMAGE-005**: The runtime image shall run the backend as the non-root uid 65532, with the binary and static files owned by 65532:65532.
 - [x] **DEPLOY-IMAGE-006**: The runtime image shall set `STATIC_DIR=/app/static`, expose port 3000 and use the backend binary as its entrypoint.

@@ -491,7 +491,7 @@ docker compose logs -f app  # Follow app logs
 The Dockerfile uses a multi-stage build:
 1. **Node (Alpine)** — builds the React frontend
 2. **Rust (slim)** — compiles the backend binary
-3. **Chainguard `glibc-dynamic`** — minimal distroless runtime image (glibc for the binary), runs as non-root
+3. **Chainguard `glibc-dynamic`** — minimal distroless runtime image (glibc for the binary), runs as non-root; pulled as the 3-day-delayed copy `ghcr.io/chainringlabs/base/glibc-dynamic:aged`
 
 ## Agronomic Rules
 
