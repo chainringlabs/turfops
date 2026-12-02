@@ -38,7 +38,7 @@ fn three_stages_each_on_a_digest_pinned_base() {
     let from = |n: usize| stages[n].lines().next().unwrap();
     assert!(from(0).starts_with("FROM node:") && from(0).ends_with("AS frontend-build"));
     assert!(from(1).starts_with("FROM rust:") && from(1).ends_with("AS backend-build"));
-    assert!(from(2).starts_with("FROM cgr.dev/chainguard/glibc-dynamic:"));
+    assert!(from(2).starts_with("FROM ghcr.io/chainringlabs/base/glibc-dynamic:aged@"));
     for n in 0..3 {
         assert!(
             from(n).contains("@sha256:"),
@@ -76,7 +76,7 @@ fn the_runtime_holds_only_the_binary_the_spa_and_the_zone_database() {
 fn the_runtime_base_supplies_the_shared_libraries() {
     let from = runtime().lines().next().unwrap();
     assert!(
-        from.starts_with("FROM cgr.dev/chainguard/glibc-dynamic:"),
+        from.starts_with("FROM ghcr.io/chainringlabs/base/glibc-dynamic:aged@"),
         "glibc-dynamic ships glibc and libgcc_s.so.1: {from}"
     );
     let copied_libraries: Vec<&str> = instructions(runtime())
