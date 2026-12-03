@@ -7,9 +7,14 @@
 
 [advisories]
 # Vulnerable and unsound crates are always denied. Unmaintained crates anywhere
-# in the graph and yanked releases are denied too.
+# in the graph are denied too.
 unmaintained = "all"
-yanked = "deny"
+# A yanked release is reported, not denied. With the 7-day publish age in
+# backend/.cargo/config.toml, cargo cannot move to the replacement of a freshly yanked
+# version for a week, and a denial would stop every publish until then (it did
+# on 2026-12-02, pin-project-lite). A yank for a security reason comes with an
+# advisory, and advisories are still denied.
+yanked = "warn"
 # An advisory may be ignored only while its crate is in Cargo.lock, with a comment line
 #   # <ID> (crate <name>): <why it does not apply>
 # directly above the list. `deployment_tests::an_advisory_is_ignored_only_while_its_crate_is_locked`
