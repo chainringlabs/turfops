@@ -54,13 +54,14 @@ async fn source(pool: &PgPool, key: &str) -> Source {
         .unwrap_or_else(|| panic!("{key} is not a source"))
 }
 
-/// The analysis reported air temperature and humidity for the last three hours.
+/// The analysis reported air temperature and humidity for the last 24 hours: enough
+/// that, in the lawn's first hour of a day, yesterday is still a covered day.
 async fn air_reported(pool: &PgPool) {
     let analysis = source(pool, ANALYSIS).await;
     let this_hour = Utc::now()
         .duration_trunc(chrono::Duration::hours(1))
         .unwrap();
-    let hours: Vec<HourlyRow> = (1..=3)
+    let hours: Vec<HourlyRow> = (1..=24)
         .map(|back| HourlyRow {
             observed_at: this_hour - chrono::Duration::hours(back),
             air_temp_f: Some(40.0 + back as f64),
