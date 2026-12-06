@@ -68,7 +68,7 @@ pub(crate) async fn state(pool: PgPool, openrouter_url: Option<String>) -> AppSt
     AppState::new(pool, sync, openrouter, false, Clock::System)
 }
 
-/// An app whose OpenRouter client exists but is turned off (`OPENROUTER_ENABLED` off). Its
+/// An app whose OpenRouter client exists but is turned off (`LLM_ENABLED` off). Its
 /// base URL is unroutable, so any request it did send would fail rather than answer.
 pub(crate) async fn state_with_assistant_off(pool: PgPool) -> AppState {
     let config = config();

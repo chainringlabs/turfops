@@ -133,6 +133,34 @@ fn flag(get: Lookup, key: &str) -> bool {
     get(key).is_none_or(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "true" | "1" | "yes"))
 }
 
+/// The first of `keys` that is set to something other than blank.
+fn first_set(get: Lookup, keys: [&str; 2]) -> Option<String> {
+    keys.into_iter()
+        .find_map(|key| get(key).filter(|v| !v.trim().is_empty()))
+}
+
+/// The plan and product assistants' client settings, or `None` without a key. Each setting
+/// has a provider-neutral `LLM_*` name and the `OPENROUTER_*` name it replaced, read only
+/// where the `LLM_*` one is not set; the four resolve independently. The flag is a kill
+/// switch, so `LLM_ENABLED` decides as soon as it is set at all, even to nothing.
+// @spec DEPLOY-CONFIG-004, DEPLOY-CONFIG-019
+fn assistant_config(get: Lookup) -> Option<OpenRouterConfig> {
+    let api_key = first_set(get, ["LLM_API_KEY", "OPENROUTER_API_KEY"])?;
+    let enabled_key = if get("LLM_ENABLED").is_some() {
+        "LLM_ENABLED"
+    } else {
+        "OPENROUTER_ENABLED"
+    };
+    Some(OpenRouterConfig {
+        api_key,
+        model: first_set(get, ["LLM_MODEL", "OPENROUTER_MODEL"])
+            .unwrap_or_else(|| DEFAULT_OPENROUTER_MODEL.to_string()),
+        enabled: flag(get, enabled_key),
+        base_url: first_set(get, ["LLM_BASE_URL", "OPENROUTER_BASE_URL"])
+            .unwrap_or_else(|| "https://openrouter.ai/api/v1".to_string()),
+    })
+}
+
 /// The configuration the variables describe, and a warning for each value it could not use.
 // @spec DEPLOY-CONFIG-001, DEPLOY-CONFIG-003, DEPLOY-CONFIG-008
 pub fn from_vars(get: Lookup) -> Result<(Config, Vec<String>)> {
@@ -171,14 +199,7 @@ pub fn from_vars(get: Lookup) -> Result<(Config, Vec<String>)> {
         },
         // docker-compose passes unset optional keys as empty strings; empty = not configured.
         openweathermap: forecast_config(get, w),
-        openrouter: var(get, "OPENROUTER_API_KEY")
-            .filter(|key| !key.trim().is_empty())
-            .map(|api_key| OpenRouterConfig {
-                api_key,
-                model: env_or(get, "OPENROUTER_MODEL", DEFAULT_OPENROUTER_MODEL),
-                enabled: flag(get, "OPENROUTER_ENABLED"),
-                base_url: env_or(get, "OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1"),
-            }),
+        openrouter: assistant_config(get),
         server: ServerConfig {
             host: parsed::<std::net::IpAddr>(get, "SERVER_HOST", [0, 0, 0, 0].into(), "0.0.0.0", w)
                 .to_string(),

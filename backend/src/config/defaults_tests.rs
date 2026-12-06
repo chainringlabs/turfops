@@ -61,7 +61,7 @@ fn the_database_password_is_the_only_setting_without_a_default() {
 fn blank_optional_credentials_and_origin_are_not_configured() {
     for blank in ["", "   ", "\t\n"] {
         let (config, warnings) = load(&[
-            ("OPENROUTER_API_KEY", blank),
+            ("LLM_API_KEY", blank),
             ("MCP_TOKEN", blank),
             ("CORS_ALLOWED_ORIGIN", blank),
             ("HA_URL", blank),
@@ -81,25 +81,91 @@ fn blank_optional_credentials_and_origin_are_not_configured() {
 // @spec DEPLOY-CONFIG-004
 #[test]
 fn the_openrouter_settings_come_from_the_environment_with_defaults() {
-    let (config, _) = load(&[("OPENROUTER_API_KEY", "sk-or-test")]);
+    let (config, _) = load(&[("LLM_API_KEY", "sk-or-test")]);
     let or = config.openrouter.expect("a key configures OpenRouter");
     assert_eq!(or.model, DEFAULT_OPENROUTER_MODEL);
     assert_eq!(or.base_url, "https://openrouter.ai/api/v1");
     assert!(or.enabled, "on by default");
 
     let (config, _) = load(&[
-        ("OPENROUTER_API_KEY", "sk-or-test"),
-        ("OPENROUTER_MODEL", "openai/gpt-5-mini"),
-        ("OPENROUTER_BASE_URL", "http://127.0.0.1:9/api/v1"),
-        ("OPENROUTER_ENABLED", "false"),
+        ("LLM_API_KEY", "sk-or-test"),
+        ("LLM_MODEL", "openai/gpt-5-mini"),
+        ("LLM_BASE_URL", "http://127.0.0.1:9/api/v1"),
+        ("LLM_ENABLED", "false"),
     ]);
     let or = config.openrouter.unwrap();
     assert_eq!(or.model, "openai/gpt-5-mini");
     assert_eq!(or.base_url, "http://127.0.0.1:9/api/v1");
     assert!(!or.enabled);
 
-    let (config, _) = load(&[("OPENROUTER_MODEL", "openai/gpt-5-mini")]);
+    let (config, _) = load(&[("LLM_MODEL", "openai/gpt-5-mini")]);
     assert!(config.openrouter.is_none(), "no key, no client");
+}
+
+// @spec DEPLOY-CONFIG-019
+#[test]
+fn the_legacy_openrouter_names_are_read_when_the_llm_ones_are_not_set() {
+    let (config, _) = load(&[
+        ("OPENROUTER_API_KEY", "sk-legacy"),
+        ("OPENROUTER_MODEL", "vendor/legacy"),
+        ("OPENROUTER_BASE_URL", "http://127.0.0.1:9/legacy"),
+        ("OPENROUTER_ENABLED", "false"),
+    ]);
+    let or = config
+        .openrouter
+        .expect("a legacy key configures the assistant");
+    assert_eq!(or.api_key, "sk-legacy");
+    assert_eq!(or.model, "vendor/legacy");
+    assert_eq!(or.base_url, "http://127.0.0.1:9/legacy");
+    assert!(!or.enabled);
+}
+
+// @spec DEPLOY-CONFIG-019
+#[test]
+fn an_llm_name_wins_over_its_legacy_name() {
+    let (config, _) = load(&[
+        ("LLM_API_KEY", "sk-new"),
+        ("OPENROUTER_API_KEY", "sk-legacy"),
+        ("LLM_MODEL", "vendor/new"),
+        ("OPENROUTER_MODEL", "vendor/legacy"),
+        ("LLM_BASE_URL", "http://127.0.0.1:9/new"),
+        ("OPENROUTER_BASE_URL", "http://127.0.0.1:9/legacy"),
+        ("LLM_ENABLED", "true"),
+        ("OPENROUTER_ENABLED", "false"),
+    ]);
+    let or = config.openrouter.unwrap();
+    assert_eq!(or.api_key, "sk-new");
+    assert_eq!(or.model, "vendor/new");
+    assert_eq!(or.base_url, "http://127.0.0.1:9/new");
+    assert!(or.enabled);
+}
+
+// @spec DEPLOY-CONFIG-019
+#[test]
+fn each_assistant_setting_resolves_on_its_own_and_blank_is_not_set() {
+    let (config, _) = load(&[
+        ("LLM_API_KEY", "sk-new"),
+        ("LLM_MODEL", "  "),
+        ("OPENROUTER_MODEL", "vendor/legacy"),
+        ("LLM_BASE_URL", ""),
+        ("OPENROUTER_ENABLED", "no"),
+    ]);
+    let or = config.openrouter.unwrap();
+    assert_eq!(or.api_key, "sk-new");
+    assert_eq!(or.model, "vendor/legacy", "blank LLM_MODEL falls back");
+    assert_eq!(
+        or.base_url, "https://openrouter.ai/api/v1",
+        "blank everywhere = default"
+    );
+    assert!(!or.enabled, "LLM_ENABLED unset, so the legacy flag decides");
+
+    // The flag is a kill switch: once LLM_ENABLED is set, even to nothing, it decides.
+    let (config, _) = load(&[
+        ("LLM_API_KEY", "sk-new"),
+        ("LLM_ENABLED", ""),
+        ("OPENROUTER_ENABLED", "true"),
+    ]);
+    assert!(!config.openrouter.unwrap().enabled);
 }
 
 // @spec DEPLOY-CONFIG-007

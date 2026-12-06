@@ -113,10 +113,10 @@ fn outage_message(source: Source, outage: &Outage) -> String {
         }
         (PlanAssistant, NotConfigured) => {
             "The plan assistant isn't configured, so care plans and product profiles can't \
-             be generated. Set OPENROUTER_API_KEY and restart TurfOps."
+             be generated. Set LLM_API_KEY and restart TurfOps."
         }
         (PlanAssistant, Disabled) => {
-            "The plan assistant is turned off. Set OPENROUTER_ENABLED=true to generate care \
+            "The plan assistant is turned off. Set LLM_ENABLED=true to generate care \
              plans and product profiles."
         }
         (PlanAssistant, _) => {
@@ -124,20 +124,20 @@ fn outage_message(source: Source, outage: &Outage) -> String {
         }
         (ProductAssistant, NotConfigured) => {
             "The product assistant isn't configured. Pick a category to save the product by \
-             hand, or set OPENROUTER_API_KEY and restart TurfOps."
+             hand, or set LLM_API_KEY and restart TurfOps."
         }
         (ProductAssistant, Disabled) => {
             "The product assistant is turned off. Pick a category to save the product by \
-             hand, or set OPENROUTER_ENABLED=true."
+             hand, or set LLM_ENABLED=true."
         }
         // @spec INV-LLM-012
         (ProfileRefresh, NotConfigured) => {
             "The product assistant isn't configured, so the product's profile can't be \
-             refreshed. Set OPENROUTER_API_KEY and restart TurfOps."
+             refreshed. Set LLM_API_KEY and restart TurfOps."
         }
         (ProfileRefresh, Disabled) => {
             "The product assistant is turned off, so the product's profile can't be \
-             refreshed. Set OPENROUTER_ENABLED=true to use it."
+             refreshed. Set LLM_ENABLED=true to use it."
         }
         (ProfileRefresh, _) => {
             "The product assistant couldn't answer just now, so the product's profile \
@@ -486,7 +486,7 @@ mod tests {
     #[tokio::test]
     async fn a_disabled_assistant_says_how_to_turn_it_on() {
         let (_, msg) = body_of(TurfOpsError::disabled(Source::PlanAssistant)).await;
-        assert!(msg.contains("OPENROUTER_ENABLED=true"), "{msg}");
+        assert!(msg.contains("LLM_ENABLED=true"), "{msg}");
     }
 
     // @spec WX-OUTLOOK-API-003

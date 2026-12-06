@@ -111,7 +111,7 @@ Derived from the spec file and a `@spec` scan; regenerate, don't hand-edit.
 |---|---|---|---|---|---|---|
 | IMAGE | DEPLOY-IMAGE-001 – DEPLOY-IMAGE-010 | 10 | 0 | 0 | 10 | 10 |
 | COMPOSE | DEPLOY-COMPOSE-001 – DEPLOY-COMPOSE-012 | 10 | 0 | 0 | 10 | 10 |
-| CONFIG | DEPLOY-CONFIG-001 – DEPLOY-CONFIG-018 | 16 | 0 | 0 | 16 | 15 |
+| CONFIG | DEPLOY-CONFIG-001 – DEPLOY-CONFIG-019 | 17 | 0 | 0 | 17 | 16 |
 | TZ | DEPLOY-TZ-001 – DEPLOY-TZ-008 | 6 | 0 | 0 | 6 | 6 |
 | START | DEPLOY-START-001 – DEPLOY-START-008 | 8 | 0 | 0 | 8 | 8 |
 | HTTP | DEPLOY-HTTP-001 – DEPLOY-HTTP-015 | 13 | 0 | 0 | 13 | 12 |

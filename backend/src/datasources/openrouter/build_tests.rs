@@ -17,23 +17,22 @@ fn config_with(pairs: &[(&str, &str)]) -> Option<OpenRouterConfig> {
 fn the_client_is_built_whenever_a_key_is_set_even_turned_off() {
     assert!(OpenRouterClient::from_config(config_with(&[]).as_ref()).is_none());
     assert!(
-        OpenRouterClient::from_config(config_with(&[("OPENROUTER_API_KEY", "  ")]).as_ref())
-            .is_none(),
+        OpenRouterClient::from_config(config_with(&[("LLM_API_KEY", "  ")]).as_ref()).is_none(),
         "a blank key is no key"
     );
-    let on = OpenRouterClient::from_config(config_with(&[("OPENROUTER_API_KEY", "k")]).as_ref())
+    let on = OpenRouterClient::from_config(config_with(&[("LLM_API_KEY", "k")]).as_ref())
         .expect("a key builds the client");
     assert!(on.enabled(), "unset flag is on");
     for off in ["false", "0", "no", "off"] {
         let client = OpenRouterClient::from_config(
-            config_with(&[("OPENROUTER_API_KEY", "k"), ("OPENROUTER_ENABLED", off)]).as_ref(),
+            config_with(&[("LLM_API_KEY", "k"), ("LLM_ENABLED", off)]).as_ref(),
         )
         .expect("a turned-off assistant still has a client");
         assert!(!client.enabled(), "{off}");
     }
     for on in ["true", "TRUE", "1", "yes"] {
         let client = OpenRouterClient::from_config(
-            config_with(&[("OPENROUTER_API_KEY", "k"), ("OPENROUTER_ENABLED", on)]).as_ref(),
+            config_with(&[("LLM_API_KEY", "k"), ("LLM_ENABLED", on)]).as_ref(),
         )
         .unwrap();
         assert!(client.enabled(), "{on}");

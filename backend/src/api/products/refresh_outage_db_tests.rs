@@ -31,12 +31,12 @@ async fn each_refresh_outage_says_the_profile_cant_be_refreshed_and_what_to_do(p
     lawn(&pool).await;
     let absent = refused(state(pool.clone(), None).await, "Heritage G").await;
     assert!(
-        absent.contains("profile can't be refreshed") && absent.contains("OPENROUTER_API_KEY"),
+        absent.contains("profile can't be refreshed") && absent.contains("LLM_API_KEY"),
         "{absent}"
     );
     let off = refused(state_with_assistant_off(pool.clone()).await, "Banner Maxx").await;
     assert!(
-        off.contains("profile can't be refreshed") && off.contains("OPENROUTER_ENABLED=true"),
+        off.contains("profile can't be refreshed") && off.contains("LLM_ENABLED=true"),
         "{off}"
     );
     // Nothing listens on port 1, so the assistant does not answer.

@@ -55,7 +55,7 @@ impl OpenRouterClient {
         config.map(|c| Self::new(c.clone()))
     }
 
-    /// Whether `OPENROUTER_ENABLED` lets this client call out.
+    /// Whether `LLM_ENABLED` lets this client call out.
     pub fn enabled(&self) -> bool {
         self.config.enabled
     }

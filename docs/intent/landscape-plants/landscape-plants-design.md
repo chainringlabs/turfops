@@ -94,15 +94,17 @@ On read, an unknown `plant_type` string falls back to `Other` with a warning log
 
 | Setting | Source | Default |
 |---------|--------|---------|
-| API key | `OPENROUTER_API_KEY`. Empty or whitespace means not configured, and no client is built. | — |
-| Model | `OPENROUTER_MODEL` | `anthropic/claude-haiku-4.5`, OpenRouter's dotted model id, wherever a default is supplied (backend config and Docker Compose) (PLANT-AI-010) |
-| Enabled | `OPENROUTER_ENABLED` is `true`, `1` or `yes` in any case (Deployment, DEPLOY-CONFIG-013) | true |
-| Base URL | `OPENROUTER_BASE_URL` | `https://openrouter.ai/api/v1` |
+| API key | `LLM_API_KEY`. Empty or whitespace means not configured, and no client is built. | — |
+| Model | `LLM_MODEL` | `anthropic/claude-haiku-4.5`, OpenRouter's dotted model id, wherever a default is supplied (backend config and Docker Compose) (PLANT-AI-010) |
+| Enabled | `LLM_ENABLED` is `true`, `1` or `yes` in any case (Deployment, DEPLOY-CONFIG-013) | true |
+| Base URL | `LLM_BASE_URL` | `https://openrouter.ai/api/v1` |
+
+Each setting also has the `OPENROUTER_*` name it replaced, read as Deployment defines (DEPLOY-CONFIG-019).
 | Connect / request timeout | constants | 5 s / 60 s |
 
 `complete_json<T>(system_prompt, user_prompt, schema_name, schema, temperature)` is the single request path:
 
-1. If the client is disabled, it returns `TurfOpsError::disabled(Source::PlanAssistant)` without calling out: a 503 saying the plan assistant is turned off and that `OPENROUTER_ENABLED=true` turns it on.
+1. If the client is disabled, it returns `TurfOpsError::disabled(Source::PlanAssistant)` without calling out: a 503 saying the plan assistant is turned off and that `LLM_ENABLED=true` turns it on.
 2. It POSTs `/chat/completions` with the system prompt marked `cache_control: ephemeral` (prompt caching), the user prompt, `response_format: json_schema` with `strict: true`, and the temperature.
 3. Every request carries a bearer key, **`HTTP-Referer: https://github.com/chainringlabs/turfops`** and **`X-Title: TurfOps`**, so OpenRouter's console attributes the traffic to this app.
 4. A transport error (formatted without the URL), a non-2xx status, an unparseable body, missing `choices[0].message.content`, or content that does not deserialize into `T` all map to `TurfOpsError::unavailable(Source::PlanAssistant, detail)`, which the API returns as **503** "The plan assistant couldn't answer just now. Try again in a few minutes." The detail (upstream status and body, or the raw model content) is logged at WARN and never reaches the response. Product endpoints re-word the same errors for products (`for_products()`, owned by Product inventory).
@@ -197,8 +199,8 @@ The Calendar and Seasonal Plan pages render these activities. The Calendar recog
 
 | Condition | Effect |
 |-----------|--------|
-| No `OPENROUTER_API_KEY` | Add and refresh return 503 `not_configured(PlanAssistant)`: the plan assistant isn't configured, set `OPENROUTER_API_KEY` and restart. List, get, update, delete, the feed and the plan overlay work normally. |
-| `OPENROUTER_ENABLED=false` | The client exists, but add and refresh return 503 saying the plan assistant is turned off and to set `OPENROUTER_ENABLED=true`. |
+| No `LLM_API_KEY` | Add and refresh return 503 `not_configured(PlanAssistant)`: the plan assistant isn't configured, set `LLM_API_KEY` and restart. List, get, update, delete, the feed and the plan overlay work normally. |
+| `LLM_ENABLED=false` | The client exists, but add and refresh return 503 saying the plan assistant is turned off and to set `LLM_ENABLED=true`. |
 | OpenRouter error, timeout or schema mismatch | 503 saying the plan assistant couldn't answer and to try again later; the upstream detail is logged. Nothing is written, and on refresh the old plan is kept. |
 | Weather record or forecast unavailable | Watering reminders are not held back. All other tasks are unaffected. |
 | Malformed window string in a stored plan | That task is skipped in both the feed and the plan. |

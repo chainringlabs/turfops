@@ -243,18 +243,20 @@ The forecast drives the forecast-based rules (rain delay, heat stress warnings, 
 
 `OWM_LATITUDE`, `OWM_LONGITUDE` and `OWM_ENABLED` are no longer read; when one is set, startup logs a line saying so. Sign up for a free OpenWeatherMap key at [openweathermap.org](https://openweathermap.org/api).
 
-### OpenRouter (Optional — Landscape Maintenance and Product Identification)
+### Plan and product assistants (Optional — Landscape Maintenance and Product Identification)
 
 Enables plan generation on the **Landscape** page and product identification on the **Inventory** page. Landscape generates a homeowner-level maintenance plan for each plant you add (pruning windows, fertilizing, mulching, deadheading, winter protection). Plans are generated once per plant through an LLM on [OpenRouter](https://openrouter.ai) and cached in Postgres, so there is no recurring per-view cost — only on plant creation or a manual "Regenerate plan" click.
 
 | Variable | Description | Default |
 |----------|-------------|---------|
-| `OPENROUTER_API_KEY` | OpenRouter API key | *(empty — feature disabled if not set)* |
-| `OPENROUTER_MODEL` | Model identifier | `anthropic/claude-haiku-4.5` |
-| `OPENROUTER_ENABLED` | Enable/disable the feature | `true` |
-| `OPENROUTER_BASE_URL` | API base URL | `https://openrouter.ai/api/v1` |
+| `LLM_API_KEY` | API key for the provider (an OpenRouter key by default) | *(empty — feature disabled if not set)* |
+| `LLM_MODEL` | Model identifier, as the provider names it | `anthropic/claude-haiku-4.5` |
+| `LLM_ENABLED` | Enable/disable the feature | `true` |
+| `LLM_BASE_URL` | Base URL of any OpenAI-compatible chat-completions endpoint or gateway | `https://openrouter.ai/api/v1` |
 
-> **Feature flag behavior**: The **presence of `OPENROUTER_API_KEY` is the feature flag** — there is no separate toggle. `OPENROUTER_ENABLED` is a second kill-switch you can flip without rotating the key. When disabled:
+The older names `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`, `OPENROUTER_ENABLED` and `OPENROUTER_BASE_URL` are still read, each only when its `LLM_*` counterpart is not set, so an existing install keeps working.
+
+> **Feature flag behavior**: The **presence of `LLM_API_KEY` is the feature flag** — there is no separate toggle. `LLM_ENABLED` is a second kill-switch you can flip without rotating the key. When disabled:
 >
 > - The `/landscape` page still loads, but adding a plant or regenerating a plan returns a clear `503 — OpenRouter not configured` error.
 > - The `/inventory` page keeps working: products are saved by hand (you pick the category) and "Generate profile" returns the same 503.
@@ -326,10 +328,12 @@ HA_HUMIDITY_ENTITY=sensor.temp_humidity_sensor_humidity
 # OpenWeatherMap key (optional; choose the provider in setup)
 OWM_API_KEY=your_api_key_here
 
-# OpenRouter (optional — enables the Landscape Maintenance feature)
-OPENROUTER_API_KEY=your_openrouter_key_here
-# OPENROUTER_MODEL=anthropic/claude-haiku-4.5
-# OPENROUTER_ENABLED=true
+# Plan and product assistants (optional — enables the Landscape Maintenance feature).
+# Any OpenAI-compatible endpoint; OpenRouter by default.
+LLM_API_KEY=your_openrouter_key_here
+# LLM_MODEL=anthropic/claude-haiku-4.5
+# LLM_ENABLED=true
+# LLM_BASE_URL=https://openrouter.ai/api/v1
 
 # MCP server for LLM clients (optional; at least 32 characters, e.g. `openssl rand -hex 32`)
 # MCP_TOKEN=your_generated_token_here
