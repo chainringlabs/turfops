@@ -32,16 +32,16 @@ A **care plan** is the LLM-written list of maintenance **tasks** cached on a pla
 
 ## Shared OpenRouter client
 
-- [x] **PLANT-AI-001**: The system shall build the shared OpenRouter client only when `OPENROUTER_API_KEY` is set to a non-blank value, taking the model from `OPENROUTER_MODEL`, the base URL from `OPENROUTER_BASE_URL` (default `https://openrouter.ai/api/v1`) and the enabled flag from `OPENROUTER_ENABLED` (read as DEPLOY-CONFIG-013 defines: `true`, `1` or `yes` in any case is on, unset is on).
+- [x] **PLANT-AI-001**: The system shall build the shared OpenRouter client only when `LLM_API_KEY` is set to a non-blank value, taking the model from `LLM_MODEL`, the base URL from `LLM_BASE_URL` (default `https://openrouter.ai/api/v1`) and the enabled flag from `LLM_ENABLED` (read as DEPLOY-CONFIG-013 defines: `true`, `1` or `yes` in any case is on, unset is on), each with the legacy name DEPLOY-CONFIG-019 gives it.
 - [x] **PLANT-AI-002**: The shared OpenRouter client shall send every completion request with the bearer API key and the attribution headers `HTTP-Referer: https://github.com/chainringlabs/turfops` and `X-Title: TurfOps`, so the owner's OpenRouter console attributes the spend to this app.
 - [x] **PLANT-AI-003**: The shared OpenRouter client shall send every completion with the system prompt marked for prompt caching (`cache_control: ephemeral`) and a `json_schema` response format with `strict: true`, and shall deserialize the returned content into the caller's type.
 - [x] **PLANT-AI-004**: The shared OpenRouter client shall use a 5 s connect timeout and a 60 s request timeout.
-- [x] **PLANT-AI-005**: While `OPENROUTER_ENABLED` is off, the shared OpenRouter client shall refuse every completion without calling OpenRouter, and the caller shall answer 503.
-- [x] **PLANT-AI-006**: If no OpenRouter client is configured, then a valid `POST /api/v1/plants` (one that passes PLANT-API-004) and `POST /api/v1/plants/:id/refresh-plan` shall respond 503 with a message saying OpenRouter is not configured and that `OPENROUTER_API_KEY` must be set, while listing, reading, editing and deleting plants and their recommendations and plan activities keep working.
+- [x] **PLANT-AI-005**: While `LLM_ENABLED` is off, the shared OpenRouter client shall refuse every completion without calling OpenRouter, and the caller shall answer 503.
+- [x] **PLANT-AI-006**: If no OpenRouter client is configured, then a valid `POST /api/v1/plants` (one that passes PLANT-API-004) and `POST /api/v1/plants/:id/refresh-plan` shall respond 503 with a message saying the plan assistant is not configured and that `LLM_API_KEY` must be set, while listing, reading, editing and deleting plants and their recommendations and plan activities keep working.
 - [x] **PLANT-AI-007**: If an OpenRouter completion fails (connection error, timeout, non-2xx status, unparseable body, missing content, or content that does not match the schema), then the shared OpenRouter client shall log the upstream status, response body or raw model content and return a plain-language message that says the plan assistant could not answer and to try again later, never including the upstream body, the raw model content or the request URL.
-- [x] **PLANT-AI-008**: While `OPENROUTER_ENABLED` is off, the 503 message from the shared OpenRouter client shall say the plan assistant is turned off and that `OPENROUTER_ENABLED` must be "true" to use it.
+- [x] **PLANT-AI-008**: While `LLM_ENABLED` is off, the 503 message from the shared OpenRouter client shall say the plan assistant is turned off and that `LLM_ENABLED` must be "true" to use it.
 - [x] **PLANT-AI-009**: The system shall never write the OpenRouter API key to logs or debug output.
-- [x] **PLANT-AI-010**: Where `OPENROUTER_MODEL` is unset, the shared OpenRouter client shall use the model id `anthropic/claude-haiku-4.5` (OpenRouter's dotted form), and every place that supplies a default OpenRouter model id (backend config and Docker Compose) shall use that same id.
+- [x] **PLANT-AI-010**: Where neither `LLM_MODEL` nor its legacy name is set, the shared OpenRouter client shall use the model id `anthropic/claude-haiku-4.5` (OpenRouter's dotted form), and every place that supplies a default OpenRouter model id (backend config and Docker Compose) shall use that same id.
 
 ## Care-plan prompt and schema
 

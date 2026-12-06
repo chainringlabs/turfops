@@ -53,7 +53,7 @@ async fn no_category_with_the_assistant_unconfigured_is_the_assistant_503(pool: 
     assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
     assert!(
         message.starts_with("The product assistant isn't configured.")
-            && message.contains("OPENROUTER_API_KEY"),
+            && message.contains("LLM_API_KEY"),
         "{message}"
     );
     let Json(shelf) = list_products(
@@ -77,7 +77,7 @@ async fn no_category_with_the_assistant_turned_off_is_the_turned_off_503(pool: P
     assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
     assert!(
         message.starts_with("The product assistant is turned off.")
-            && message.contains("OPENROUTER_ENABLED=true"),
+            && message.contains("LLM_ENABLED=true"),
         "{message}"
     );
     let Json(shelf) = list_products(

@@ -94,10 +94,10 @@ Both services `restart: unless-stopped`. Host port 5433 exposes Postgres for a l
 | `HA_TEMPERATURE_ENTITY` / `HA_HUMIDITY_ENTITY` | unset | `""` / `""` | first run only: become sensor mappings when no sensor is mapped (setup and sources) |
 | `OWM_API_KEY` | unset | `""` | first run only: set and no key ever stored → imported as the OpenWeatherMap key; does not select that provider |
 | `SENSOR_TOKEN` | unset | `""` | trimmed; empty = the posted-readings route is not mounted; set but < 32 chars → `Config` error, process exits |
-| `OPENROUTER_ENABLED` | on | `true` | `true`, `1` or `yes` in any letter case → on; any other value → off |
-| `OPENROUTER_API_KEY` | unset | `""` | empty/whitespace = not configured |
-| `OPENROUTER_MODEL` | `anthropic/claude-haiku-4.5` | same | not validated |
-| `OPENROUTER_BASE_URL` | `https://openrouter.ai/api/v1` | not passed | — |
+| `LLM_ENABLED` | on | `true` | `true`, `1` or `yes` in any letter case → on; any other value, blank included → off; unset → `OPENROUTER_ENABLED`, read the same way |
+| `LLM_API_KEY` | unset | `""` | empty/whitespace → `OPENROUTER_API_KEY`; that empty too = not configured |
+| `LLM_MODEL` | `anthropic/claude-haiku-4.5` | same | not validated; empty/whitespace → `OPENROUTER_MODEL`, then the default |
+| `LLM_BASE_URL` | `https://openrouter.ai/api/v1` | not passed | any OpenAI-compatible chat-completions endpoint; empty/whitespace → `OPENROUTER_BASE_URL`, then the default |
 | `MCP_TOKEN` | unset | `""` | trimmed; empty = `/mcp` not mounted; set but < 32 chars → `Config` error, process exits (`mcp/config.rs`) |
 | `LAWN_NAME`, `LAWN_GRASS_TYPE`, `LAWN_USDA_ZONE` | `Main Lawn`, `TallFescue`, `7a` | same | unknown grass → warn, TallFescue |
 | `LAWN_SOIL_TYPE`, `LAWN_SIZE_SQFT`, `LAWN_IRRIGATION_TYPE` | none | `""` | unknown / unparseable → warn, none |
@@ -235,6 +235,7 @@ The duplicate-application text tells the owner how to fix the entry (edit the ex
 
 | Decision | Chosen | Alternatives Considered | Rationale |
 |---|---|---|---|
+| Names of the assistants' settings | Provider-neutral `LLM_API_KEY` / `LLM_MODEL` / `LLM_BASE_URL` / `LLM_ENABLED`, each falling back on its own to the `OPENROUTER_*` name it replaced | `OPENROUTER_*` only; `OPENAI_*`; all four falling back together | The client speaks OpenAI-compatible chat completions and is often pointed at a gateway, where an `OPENROUTER_` name misstates what the value is; `OPENAI_*` names a vendor too. Falling back per setting keeps an existing install working and lets it move one setting at a time. The flag alone treats blank as set and off: it is a kill switch, and a kill switch that a blank value turns back on fails open. |
 | Host names answered with no setting | IP addresses, `localhost`, single-label names and `.local` names | Nothing until `ALLOWED_HOSTS` is set; every name | HLD decision. These are the names a home network reaches the server by, and none can be registered by an outside site, so a fresh install works and a rebinding page is still refused. |
 | How a cross-site write is recognized | The browser's own `Sec-Fetch-Site`, falling back to comparing `Origin` with `Host` | A token the SPA must echo on every write; `SameSite` cookies | There is no session to tie a token or cookie to. The headers are set by the browser and cannot be forged by a page; the fallback covers plain `http` on a LAN address, where browsers omit `Sec-Fetch-Site`. Comparing `Origin` with `Host` alone would refuse every write through a dev proxy or reverse proxy that rewrites `Host`. |
 | Requests with neither `Origin` nor `Sec-Fetch-Site` | Accepted | Refused | The owner's scripts and hubs send neither, and every browser sends `Origin` on a cross-origin write. |
@@ -285,7 +286,7 @@ The duplicate-application text tells the owner how to fix the entry (edit the ex
 ### Deferred
 1. **No panic hook.** There is none beyond the default. `build_cors_layer` (`main.rs`) and the OWM client builder (`datasources/openweathermap.rs`) use `expect`, so a bad CORS origin ends startup in a panic, not in the `Config` error every other refused setting produces.
 2. **Settings outside the loader.** `STATIC_DIR` is read in `main.rs`, not in `config::load`.
-3. **`OPENROUTER_MODEL` is not validated.** An id OpenRouter does not know surfaces only when the assistant is first called (the default, `anthropic/claude-haiku-4.5`, is valid).
+3. **`LLM_MODEL` is not validated.** An id the provider does not know surfaces only when the assistant is first called (the default, `anthropic/claude-haiku-4.5`, is valid).
 4. **CI does not build the frontend.** `ci.yml` type-checks, lints and runs the Vitest suite; only the PR image build in `docker-publish.yml` runs `npm run build`.
 5. **`.dockerignore` patterns are root-anchored.** `target/`, `src/` and `*.md` match only top-level paths, so `backend/target` (tens of GB locally) is not excluded. BuildKit transfers only paths the Dockerfile copies, which keeps this harmless today. Widening `*.md` to `**/*.md` would break the MCP docs copy.
 6. **`main.rs` is 353 lines,** over the 300-line limit; the route table is the natural split (for example `api::router()`).

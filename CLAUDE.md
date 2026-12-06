@@ -166,7 +166,7 @@ See `backend/.env.example` for full list:
 - Retired, each logged once at startup as having no effect: `DATALAKE_ROOT`, `WEATHER_SILVER_PATH`, `WEATHER_GOLD_PATH`, `NOAA_STATION_WBANNO`, `HA_TEMPERATURE_UNIT` (and `OWM_ENABLED` / `OWM_LATITUDE` / `OWM_LONGITUDE`). The example Compose mounts no volume for the app.
 - `HA_URL`, `HA_TOKEN` — Home Assistant connection. Also copied once into the app's database (`service_credential`) on a start that finds no connection ever stored there; the setup endpoints read and change that stored copy, and forgetting it in the app is not undone by a restart. The pages still read the environment until the cutover
 - `OWM_API_KEY` — OpenWeatherMap API key (an empty value = not configured, same for the other optional keys); copied once into `service_credential` the same way; it does not choose OpenWeatherMap (the provider is chosen in setup). `OWM_LATITUDE` / `OWM_LONGITUDE` / `OWM_ENABLED` are no longer read
-- `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`, `OPENROUTER_ENABLED` — landscape-plant care plans (503 without a key)
+- `LLM_API_KEY`, `LLM_MODEL`, `LLM_ENABLED`, `LLM_BASE_URL` — the plan and product assistants, any OpenAI-compatible endpoint (503 without a key); each falls back to the `OPENROUTER_*` name it replaced
 - `CORS_ALLOWED_ORIGIN` — only when the SPA is served from another origin
 - `ALLOWED_HOSTS` — host names the server answers for beside the home-network ones (IP addresses, `localhost`, single-label names, `.local` / `.home.arpa` / `.internal` / `.localhost`); comma-separated, no scheme or port; needed when TurfOps is reached by a real domain; `*` = any name
 - `MCP_TOKEN` — bearer token for `/mcp` (≥ 32 chars; unset = not mounted)

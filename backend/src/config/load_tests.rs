@@ -88,9 +88,9 @@ fn each_retired_setting_that_is_set_is_named_once_as_having_no_effect() {
 #[test]
 fn feature_flags_accept_true_1_or_yes_in_any_case() {
     let enabled = |value: Option<&str>| {
-        let mut vars = with(&[("OPENROUTER_API_KEY", OR_SECRET)]);
+        let mut vars = with(&[("LLM_API_KEY", OR_SECRET)]);
         if let Some(v) = value {
-            vars.insert("OPENROUTER_ENABLED", v.to_string());
+            vars.insert("LLM_ENABLED", v.to_string());
         }
         let (config, _) = load(&vars).unwrap();
         config.openrouter.unwrap().enabled
@@ -110,7 +110,7 @@ fn no_credential_appears_in_the_configurations_debug_output() {
     let vars = with(&[
         ("HA_TOKEN", HA_SECRET),
         ("OWM_API_KEY", OWM_SECRET),
-        ("OPENROUTER_API_KEY", OR_SECRET),
+        ("LLM_API_KEY", OR_SECRET),
         ("MCP_TOKEN", MCP_SECRET),
     ]);
     let (config, _) = load(&vars).unwrap();

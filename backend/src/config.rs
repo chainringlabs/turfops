@@ -98,7 +98,7 @@ pub struct OpenRouterConfig {
     pub base_url: String,
 }
 
-/// The model the plan and product assistants use when `OPENROUTER_MODEL` is unset.
+/// The model the plan and product assistants use when `LLM_MODEL` is unset.
 // OpenRouter ids are dotted (`4.5`); the dashed form is rejected.
 // @spec PLANT-AI-010
 pub const DEFAULT_OPENROUTER_MODEL: &str = "anthropic/claude-haiku-4.5";
@@ -298,7 +298,7 @@ mod openrouter_default_tests {
         );
         let compose = include_str!("../../docker-compose.yml");
         assert!(
-            compose.contains("OPENROUTER_MODEL:-anthropic/claude-haiku-4.5}"),
+            compose.contains("LLM_MODEL:-${OPENROUTER_MODEL:-anthropic/claude-haiku-4.5}}"),
             "compose default"
         );
     }

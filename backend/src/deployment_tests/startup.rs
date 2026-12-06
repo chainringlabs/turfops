@@ -182,8 +182,8 @@ async fn constructing_the_clients_touches_no_integration() {
         ("HA_URL", &url),
         ("HA_TOKEN", "ha-token"),
         ("OWM_API_KEY", "owm-key"),
-        ("OPENROUTER_API_KEY", "sk-or-test"),
-        ("OPENROUTER_BASE_URL", &url),
+        ("LLM_API_KEY", "sk-or-test"),
+        ("LLM_BASE_URL", &url),
     ]);
     let started = std::time::Instant::now();
     let _sync = DataSyncService::initialize(&config, idle_pool()).await;

@@ -178,7 +178,7 @@ async fn a_turned_off_assistant_says_so_and_writes_nothing(pool: PgPool) {
     let message = body["error"].as_str().unwrap();
     assert!(
         message.starts_with("The plan assistant is turned off.")
-            && message.contains("OPENROUTER_ENABLED=true"),
+            && message.contains("LLM_ENABLED=true"),
         "{message}"
     );
     assert!(plant_queries::list_plants_for_profile(&pool, profile_id)
@@ -241,7 +241,7 @@ async fn without_an_assistant_adding_and_regenerating_are_503_and_the_rest_works
         let msg = err.owner_message();
         assert_eq!(status(err), StatusCode::SERVICE_UNAVAILABLE);
         assert!(
-            msg.contains("isn't configured") && msg.contains("OPENROUTER_API_KEY"),
+            msg.contains("isn't configured") && msg.contains("LLM_API_KEY"),
             "{msg}"
         );
     }
