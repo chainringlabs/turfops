@@ -30,6 +30,7 @@ jobs:
     name: Backend (Rust)
     if: ${{ github.event_name != 'schedule' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     services:
       # Throwaway databases for the `db-tests` suite, one for each supported PostgreSQL
       # major; trust auth, reachable only from this job.
@@ -97,6 +98,7 @@ jobs:
     name: Frontend (React/TypeScript)
     if: ${{ github.event_name != 'schedule' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: frontend
