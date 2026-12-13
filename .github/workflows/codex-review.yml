@@ -41,11 +41,12 @@ jobs:
     outputs:
       final_message: ${{ steps.codex.outputs.final-message }}
     steps:
-      # The merge commit and its first parent (the base), so the pull
-      # request's changes are `git diff HEAD^1 HEAD`.
+      # The merge commit this event was raised for and its first parent (the
+      # base), so the pull request's changes are `git diff HEAD^1 HEAD`. The
+      # default ref is that commit, where the pull request's merge ref moves
+      # on: a re-run reviews the commit its comment names.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: refs/pull/${{ github.event.pull_request.number }}/merge
           fetch-depth: 2
           persist-credentials: false
 
