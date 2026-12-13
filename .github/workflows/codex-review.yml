@@ -10,10 +10,17 @@ on:
 
 permissions: {}
 
+# A new commit cancels the whole review of the one before it, the comment
+# job included, so an older review never overwrites a newer one.
+# @spec DEPLOY-CI-019
+concurrency:
+  group: codex-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
   # The shared workflow skips drafts, bots and forks, runs Codex in a job that
   # can only read the repository, and posts the comment from a second job.
-  # @spec DEPLOY-CI-015, DEPLOY-CI-016, DEPLOY-CI-017, DEPLOY-CI-018, DEPLOY-CI-019
+  # @spec DEPLOY-CI-015, DEPLOY-CI-016, DEPLOY-CI-017, DEPLOY-CI-018
   review:
     # A ceiling: Review takes `contents: read` alone and Comment
     # `pull-requests: write` alone.
