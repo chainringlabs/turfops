@@ -112,7 +112,7 @@ TurfOps has no sign-in. Anyone who can reach its port can read and change the la
 *Ordered: when two conflict, the higher one wins.*
 
 - **One answer everywhere.** When a new method covers ground an existing one covers, it replaces the old one rather than running beside it. Each answer comes from a single source that every surface reads.
-- **Withhold rather than invent.** When neither a measurement nor an estimate of known accuracy can support a date, tier or alert, show none and say why. An estimate earns its place only by being scored against measured stations; a plausible guess does not. (The calendar fallback for stale data is labeled as such.)
+- **Withhold rather than invent.** When neither a measurement nor an estimate of known accuracy can support a date, tier or alert, show none and say why.
 - **Measured where it is near, estimated where it is not, always labeled.** Prefer a nearby measured record, with its lag and gaps, over a gapless estimate. Past the distance where a station stops describing the lawn, prefer an estimate for the location over a far station's reading. Lag and basis are disclosed rather than hidden.
 - **The product stands alone.** A design choice is judged by what suits someone installing TurfOps fresh, not by what any one owner's surrounding infrastructure makes convenient.
 - **Safe on a home network without configuration.** A protection that needs a setting to switch on does not count. A setting may only widen what is allowed.
