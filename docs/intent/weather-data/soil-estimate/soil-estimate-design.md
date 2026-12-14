@@ -19,7 +19,8 @@ what to do with an estimated date.
 
 Principles:
 
-- **An estimate earns its place by being scored** (HLD tenet). Every threshold the estimate may
+- **An estimate earns its place by being scored** (from the HLD tenet *Withhold rather than
+  invent*: an estimate of unknown accuracy is a guess). Every threshold the estimate may
   date has a published error measured against stations. A threshold that was not scored, or
   that scored worse than the calendar, is not dated from the estimate.
 - **The published figures are the scored figures.** The accuracy the app displays is read from

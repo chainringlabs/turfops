@@ -11,7 +11,7 @@ The owner seeds, overseeds and lays down pre-emergent at the start and end of ea
 
 The component is the single source of seeding and pre-emergent timing. The Timing page, the dashboard widget, the recommendation feed, the seasonal plan and calendar, and the MCP tools all read the same evaluated windows. That is the HLD tenet *One answer everywhere*. Three other tenets shape the design:
 
-- **Withhold rather than invent.** A trigger that is past its typical date but has not happened gets no date ("later than usual").
+- **Withhold rather than invent.** A trigger that is past its typical date but has not happened gets no date ("later than usual"). The one exception is stale data or an ended scan range, where the typical date is used as passed (the calendar fallback, TIME-ENG-030); its boundary's `source` is `Typical`, and stale data also carries a data note (TIME-ENG-044).
 - **Measured where it is near, estimated where it is not, always labeled.** Windows use the record's 5 cm soil and daily air for the lawn's location, whatever each rests on. A date resting on estimated soil says so and carries the estimate's scored error; a crossing the estimate may not date is not dated from it. The record's lag is disclosed rather than hidden.
 - **Infer from the log.** Seeding and pre-emergent rule each other out per season, decided by the application log, never by a setting.
 
