@@ -48,6 +48,8 @@ services:
       DATABASE_NAME: ${DATABASE_NAME:-turfops}
       DATABASE_USER: ${DATABASE_USER:-turfops}
       DATABASE_PASSWORD: ${DB_PASSWORD:?}
+      # Connections the app keeps to PostgreSQL; empty = 10.
+      DB_MAX_CONNECTIONS: ${DB_MAX_CONNECTIONS:-}
 
       # Server
       SERVER_HOST: "0.0.0.0"
@@ -84,6 +86,8 @@ services:
       LLM_API_KEY: ${LLM_API_KEY:-${OPENROUTER_API_KEY:-}}
       LLM_MODEL: ${LLM_MODEL:-${OPENROUTER_MODEL:-anthropic/claude-haiku-4.5}}
       LLM_ENABLED: ${LLM_ENABLED:-${OPENROUTER_ENABLED:-true}}
+      # Another OpenAI-compatible endpoint or gateway; empty = OpenRouter.
+      LLM_BASE_URL: ${LLM_BASE_URL:-${OPENROUTER_BASE_URL:-}}
 
       # MCP server at /mcp for LLM clients (read-only tools). Unset = not mounted.
       # When set it must be at least 32 characters; clients send it as a Bearer token.
@@ -95,8 +99,8 @@ services:
       # Only needed when the SPA is served from another origin (e.g. the Vite dev server)
       CORS_ALLOWED_ORIGIN: ${CORS_ALLOWED_ORIGIN:-}
       # Host names TurfOps answers for beside IP addresses, localhost, single-label
-      # names and .local / .home.arpa / .internal names: set it when you reach TurfOps
-      # by a real domain (comma-separated, no scheme or port).
+      # names and .local / .home.arpa / .internal / .localhost names: set it when you
+      # reach TurfOps by a real domain (comma-separated, no scheme or port).
       ALLOWED_HOSTS: ${ALLOWED_HOSTS:-}
 
       # Static files

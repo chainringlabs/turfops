@@ -118,3 +118,63 @@ fn every_optional_setting_passes_through_empty_or_defaulted() {
         }
     }
 }
+
+/// Every setting name the configuration loader reads.
+fn settings_the_backend_reads() -> Vec<&'static str> {
+    const LOAD: &str = include_str!("../config/load.rs");
+    let mut names: Vec<&str> = LOAD
+        .split('"')
+        .skip(1)
+        .step_by(2)
+        .filter(|s| {
+            s.len() > 3
+                && s.bytes()
+                    .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'_')
+                && !s.ends_with('_')
+                && s.contains('_')
+        })
+        .collect();
+    names.sort_unstable();
+    names.dedup();
+    assert!(names.len() > 30, "{names:?}");
+    names
+}
+
+// @spec DEPLOY-COMPOSE-006
+#[test]
+fn every_setting_the_backend_reads_is_passed() {
+    // Read only as fallbacks for their LLM_* names, which Compose passes with them inside.
+    const LEGACY: [&str; 4] = [
+        "OPENROUTER_API_KEY",
+        "OPENROUTER_MODEL",
+        "OPENROUTER_ENABLED",
+        "OPENROUTER_BASE_URL",
+    ];
+    // Read only to warn that they no longer have any effect.
+    const RETIRED: [&str; 8] = [
+        "DATALAKE_ROOT",
+        "WEATHER_SILVER_PATH",
+        "WEATHER_GOLD_PATH",
+        "NOAA_STATION_WBANNO",
+        "HA_TEMPERATURE_UNIT",
+        "OWM_ENABLED",
+        "OWM_LATITUDE",
+        "OWM_LONGITUDE",
+    ];
+    let passed: Vec<&str> = app_environment().into_iter().map(|(k, _)| k).collect();
+    for name in settings_the_backend_reads() {
+        if LEGACY.contains(&name) {
+            let modern = name.replace("OPENROUTER_", "LLM_");
+            let value = app_environment()
+                .into_iter()
+                .find(|(k, _)| *k == modern)
+                .map(|(_, v)| v);
+            assert!(
+                value.is_some_and(|v| v.contains(&format!("${{{name}:-"))),
+                "{modern} falls back to {name}: {value:?}"
+            );
+        } else if !RETIRED.contains(&name) {
+            assert!(passed.contains(&name), "{name} is not passed");
+        }
+    }
+}

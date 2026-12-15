@@ -1,4 +1,5 @@
 use crate::config::OpenRouterConfig;
+use crate::datasources::body::{read_capped, same_origin_redirects};
 use crate::error::{Result, Source, TurfOpsError};
 use crate::models::plant::{PlantMaintenancePlan, PlantType};
 use serde::de::DeserializeOwned;
@@ -10,6 +11,12 @@ const APP_URL: &str = "https://github.com/chainringlabs/turfops";
 const APP_TITLE: &str = "TurfOps";
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(60);
+/// The most of any reply that is read, success or failure (PLANT-AI-012).
+const RESPONSE_CAP: usize = 1024 * 1024;
+/// The most of a reply or of model content that reaches the log (PLANT-AI-013).
+const LOGGED_CHARS: usize = 2000;
+/// Redirects followed in a row, within the origin asked (PLANT-AI-011).
+const REDIRECTS: usize = 5;
 
 #[cfg(test)]
 mod build_tests;
@@ -38,11 +45,12 @@ pub struct PlantPlanRequest<'a> {
 }
 
 impl OpenRouterClient {
-    // @spec PLANT-AI-004
+    // @spec PLANT-AI-004, PLANT-AI-011
     pub fn new(config: OpenRouterConfig) -> Self {
         let client = reqwest::Client::builder()
             .connect_timeout(CONNECT_TIMEOUT)
             .timeout(REQUEST_TIMEOUT)
+            .redirect(same_origin_redirects(REDIRECTS))
             .build()
             .expect("failed to build OpenRouter HTTP client");
         Self { client, config }
@@ -93,7 +101,7 @@ impl OpenRouterClient {
         .await
     }
 
-    // @spec PLANT-AI-002, PLANT-AI-003, PLANT-AI-005
+    // @spec PLANT-AI-002, PLANT-AI-003, PLANT-AI-005, PLANT-AI-012
     /// One strict-JSON-schema chat completion: the system prompt is cached, the reply is
     /// validated by OpenRouter against `schema`, then deserialized into `T`.
     pub(super) async fn complete_json<T: DeserializeOwned>(
@@ -150,43 +158,68 @@ impl OpenRouterClient {
             .await
             .map_err(|e| TurfOpsError::unavailable(Source::PlanAssistant, e.without_url()))?;
 
-        if !response.status().is_success() {
-            let status = response.status();
-            let body = response.text().await.unwrap_or_default();
-            // @spec PLANT-AI-007
-            return Err(TurfOpsError::unavailable(
-                Source::PlanAssistant,
-                format!("OpenRouter returned {}: {}", status, body),
-            ));
+        // @spec PLANT-AI-007
+        let failed = |detail: String| TurfOpsError::unavailable(Source::PlanAssistant, detail);
+        let status = response.status();
+        let body = read_capped(response, RESPONSE_CAP)
+            .await
+            .map_err(|unread| failed(format!("OpenRouter answered {status}, but {unread}")))?;
+        if !status.is_success() {
+            return Err(failed(format!(
+                "OpenRouter returned {status}: {}",
+                self.excerpt(&String::from_utf8_lossy(&body))
+            )));
         }
 
-        let raw: serde_json::Value = response.json().await.map_err(|e| {
-            TurfOpsError::unavailable(
-                Source::PlanAssistant,
-                format!("OpenRouter response parse: {}", e.without_url()),
-            )
+        let raw: serde_json::Value = serde_json::from_slice(&body).map_err(|e| {
+            failed(format!(
+                "OpenRouter response parse: {}",
+                without_the_text(&e)
+            ))
         })?;
 
         let content = raw
             .pointer("/choices/0/message/content")
             .and_then(|v| v.as_str())
             .ok_or_else(|| {
-                TurfOpsError::unavailable(
-                    Source::PlanAssistant,
-                    format!("OpenRouter response missing content: {}", raw),
-                )
+                failed(format!(
+                    "OpenRouter response missing content: {}",
+                    self.excerpt(&raw.to_string())
+                ))
             })?;
 
         serde_json::from_str::<T>(content).map_err(|e| {
-            TurfOpsError::unavailable(
-                Source::PlanAssistant,
-                format!(
-                    "OpenRouter {} JSON invalid: {} (raw: {})",
-                    schema_name, e, content
-                ),
-            )
+            failed(format!(
+                "OpenRouter {schema_name} JSON invalid: {} (raw: {})",
+                without_the_text(&e),
+                self.excerpt(content)
+            ))
         })
     }
+
+    /// Upstream text as it may be logged: the key replaced, then cut to its first
+    /// `LOGGED_CHARS` characters, so no piece of the key survives the cut.
+    // @spec PLANT-AI-013
+    fn excerpt(&self, text: &str) -> String {
+        let key = self.config.api_key.as_str();
+        let redacted = if key.is_empty() {
+            text.to_string()
+        } else {
+            text.replace(key, "[key]")
+        };
+        redacted.chars().take(LOGGED_CHARS).collect()
+    }
+}
+
+/// A JSON error's kind and position. Its message can quote the text it was reading
+/// (`invalid type: string "…"`), which would carry the reply past `excerpt`.
+fn without_the_text(error: &serde_json::Error) -> String {
+    format!(
+        "{:?} error at line {} column {}",
+        error.classify(),
+        error.line(),
+        error.column()
+    )
 }
 
 #[cfg(test)]

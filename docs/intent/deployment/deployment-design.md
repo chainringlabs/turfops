@@ -85,7 +85,7 @@ Both services `restart: unless-stopped`. Host port 5433 exposes Postgres for a l
 |---|---|---|---|
 | `DATABASE_HOST` / `_PORT` / `_NAME` / `_USER` | `localhost` / `5432` / `turfops` / `turfops` | `db` / `5432` / `turfops` / `turfops` | bad port → warn, 5432 |
 | `DATABASE_PASSWORD` | **required** | `${DB_PASSWORD:?}` | unset or empty → `Config` error naming it, process exits |
-| `DB_MAX_CONNECTIONS` | 10 | not passed | unparseable → warn, 10 |
+| `DB_MAX_CONNECTIONS` | 10 | `""` | empty = 10; unparseable → warn, 10 |
 | `SERVER_HOST` / `SERVER_PORT` | `0.0.0.0` / `3000` | fixed `0.0.0.0` / `3000` | bad host → warn, `0.0.0.0`; bad port → warn, 3000 |
 | `STATIC_DIR` | `./static` | `/app/static` | missing `index.html` → API-only mode (warn) |
 | `CORS_ALLOWED_ORIGIN` | unset → no origin allowed | `""` | empty = unset; `*` = permissive (warn); an unparseable origin stops startup with a configuration error |
@@ -97,7 +97,7 @@ Both services `restart: unless-stopped`. Host port 5433 exposes Postgres for a l
 | `LLM_ENABLED` | on | `true` | `true`, `1` or `yes` in any letter case → on; any other value, blank included → off; unset → `OPENROUTER_ENABLED`, read the same way |
 | `LLM_API_KEY` | unset | `""` | empty/whitespace → `OPENROUTER_API_KEY`; that empty too = not configured |
 | `LLM_MODEL` | `anthropic/claude-haiku-4.5` | same | not validated; empty/whitespace → `OPENROUTER_MODEL`, then the default |
-| `LLM_BASE_URL` | `https://openrouter.ai/api/v1` | not passed | any OpenAI-compatible chat-completions endpoint; empty/whitespace → `OPENROUTER_BASE_URL`, then the default |
+| `LLM_BASE_URL` | `https://openrouter.ai/api/v1` | `""` | any OpenAI-compatible chat-completions endpoint; empty/whitespace → `OPENROUTER_BASE_URL`, then the default |
 | `MCP_TOKEN` | unset | `""` | trimmed; empty = `/mcp` not mounted; set but < 32 chars → `Config` error, process exits (`mcp/config.rs`) |
 | `LAWN_NAME`, `LAWN_GRASS_TYPE`, `LAWN_USDA_ZONE` | `Main Lawn`, `TallFescue`, `7a` | same | unknown grass → warn, TallFescue |
 | `LAWN_SOIL_TYPE`, `LAWN_SIZE_SQFT`, `LAWN_IRRIGATION_TYPE` | none | `""` | unknown / unparseable → warn, none |
@@ -297,7 +297,7 @@ The duplicate-application text tells the owner how to fix the entry (edit the ex
 5. **`main.rs` is 353 lines,** over the 300-line limit; the route table is the natural split (for example `api::router()`).
 6. **No start-up smoke test of the built image.** The PR image build proves the image builds, not that the binary loads and starts on the runtime base. A smoke run of the built image would close this.
 7. **The example stack's database user is fixed.** The `db` service always creates `turfops`, while `app` takes `${DATABASE_USER:-turfops}`; a `.env` that sets `DATABASE_USER` (Compose reads `.env` automatically) makes the app authenticate as a user the database never created.
-8. **Field limits beyond the application log and sensor names.** The lawn profile, shelf products, landscape plants, soil tests, recommendation answers, the place search text, a posted reading's sensor name and unit, the stored credentials and the date parameters of the calendar and history reads accept any length or date up to the 1 MiB body limit; each needs its limits stated in its own LLD. The OpenRouter client (landscape plants, product inventory) likewise still follows redirects and reads responses uncapped.
+8. **Field limits beyond the application log and sensor names.** The lawn profile, shelf products, landscape plants, soil tests, recommendation answers, the place search text, a posted reading's sensor name and unit, the stored credentials and the date parameters of the calendar and history reads accept any length or date up to the 1 MiB body limit; each needs its limits stated in its own LLD.
 9. **No time limit on a slow request.** A client that sends its request or reads its response very slowly holds a connection for as long as it likes.
 10. **When the oldest supported PostgreSQL major is dropped.** Nothing states how long a major stays supported after the example stack moves to a newer one. Dropping one removes its CI service and its Renovate rule and raises the floor in the supported-versions paragraph.
 11. **No check of the server's version.** The backend does not read the PostgreSQL version it connects to, so a server older than the oldest supported major is not named at startup; it surfaces only if a migration or query fails on it.
