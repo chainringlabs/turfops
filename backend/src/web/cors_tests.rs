@@ -42,38 +42,56 @@ fn assert_api_methods_and_any_header(headers: &HeaderMap) {
     assert_eq!(header(headers, "access-control-allow-headers"), Some("*"));
 }
 
+/// The CORS headers a plain cross-origin read from `origin` gets.
+async fn read_from(layer: CorsLayer, origin: &str) -> HeaderMap {
+    let app = Router::new()
+        .route("/api/v1/applications", get(|| async { "ok" }))
+        .layer(layer);
+    let response = app
+        .oneshot(
+            Request::builder()
+                .uri("/api/v1/applications")
+                .header("Origin", origin)
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    response.headers().clone()
+}
+
 // @spec UI-SRV-004
 #[tokio::test]
-async fn unset_allows_only_the_servers_own_localhost_origin() {
-    let allowed = preflight(cors_layer(None, 3000), "http://localhost:3000").await;
-    assert_eq!(
-        header(&allowed, "access-control-allow-origin"),
-        Some("http://localhost:3000")
-    );
-    assert_api_methods_and_any_header(&allowed);
-
-    for other in ["http://localhost:5173", "https://lawn.example.com"] {
-        let refused = preflight(cors_layer(None, 3000), other).await;
-        // A browser lets the page read the answer only when this names its origin.
-        assert_ne!(
-            header(&refused, "access-control-allow-origin"),
-            Some(other),
-            "{other}"
+async fn unset_allows_no_origin() {
+    // `localhost` at the server's own port is the viewer's machine, not necessarily the
+    // server's, so it gets no more than any other origin.
+    for origin in [
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+        "http://localhost:5173",
+        "http://192.168.1.5:3000",
+        "https://lawn.example.com",
+    ] {
+        // A browser lets a page read an answer only when this header names its origin.
+        let preflight = preflight(cors_layer(None), origin).await;
+        assert_eq!(
+            header(&preflight, "access-control-allow-origin"),
+            None,
+            "preflight from {origin}"
         );
-        assert_ne!(header(&refused, "access-control-allow-origin"), Some("*"));
+        let read = read_from(cors_layer(None), origin).await;
+        assert_eq!(
+            header(&read, "access-control-allow-origin"),
+            None,
+            "read from {origin}"
+        );
     }
-    // The port follows SERVER_PORT.
-    let moved = preflight(cors_layer(None, 8080), "http://localhost:8080").await;
-    assert_eq!(
-        header(&moved, "access-control-allow-origin"),
-        Some("http://localhost:8080")
-    );
 }
 
 // @spec UI-SRV-005
 #[tokio::test]
 async fn a_star_allows_any_origin_with_a_startup_warning() {
-    let (layer, logs) = logs_during(|| cors_layer(Some("*"), 3000));
+    let (layer, logs) = logs_during(|| cors_layer(Some("*")));
     assert!(
         logs.lines()
             .any(|line| line.contains("WARN") && line.contains("all origins")),
@@ -87,7 +105,7 @@ async fn a_star_allows_any_origin_with_a_startup_warning() {
 #[tokio::test]
 async fn a_named_origin_is_the_only_one_allowed() {
     let origin = "https://lawn.example.com";
-    let allowed = preflight(cors_layer(Some(origin), 3000), origin).await;
+    let allowed = preflight(cors_layer(Some(origin)), origin).await;
     assert_eq!(
         header(&allowed, "access-control-allow-origin"),
         Some(origin)
@@ -95,7 +113,7 @@ async fn a_named_origin_is_the_only_one_allowed() {
     assert_api_methods_and_any_header(&allowed);
 
     for other in ["http://localhost:3000", "https://evil.example.com"] {
-        let refused = preflight(cors_layer(Some(origin), 3000), other).await;
+        let refused = preflight(cors_layer(Some(origin)), other).await;
         // A browser lets the page read the answer only when this names its origin.
         assert_ne!(
             header(&refused, "access-control-allow-origin"),

@@ -24,9 +24,14 @@ fn main_mount_step() -> &'static str {
 
 /// The API as `main` builds it before `/mcp`: routes, then the CORS layer.
 fn api() -> Router {
+    api_allowing(None)
+}
+
+/// The same API with `CORS_ALLOWED_ORIGIN` set to `origin`.
+fn api_allowing(origin: Option<&str>) -> Router {
     Router::new()
         .route("/api/v1/health", get(|| async { "ok" }))
-        .layer(web::cors_layer(None, 3000))
+        .layer(web::cors_layer(origin))
 }
 
 /// A static directory holding the SPA's `index.html`, written once for the whole test
@@ -121,7 +126,8 @@ fn main_merges_mcp_after_the_api_cors_layer() {
 #[tokio::test]
 async fn the_browser_cors_policy_does_not_apply_to_mcp() {
     let state = state(unreachable_pool()).await;
-    let app = api().merge(router(state, TOKEN));
+    // An allowed origin, so the API's answer carries CORS headers that `/mcp`'s must not.
+    let app = api_allowing(Some("http://localhost:3000")).merge(router(state, TOKEN));
     let preflight = |uri: &str| {
         Request::builder()
             .method(Method::OPTIONS)

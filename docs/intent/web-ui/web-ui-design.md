@@ -213,16 +213,16 @@ Unit tests (Vitest) guard the logic that pages share, starting with the API clie
 - An unknown path under `/api/v1/` never gets the SPA. The API router's catch-all route `/api/v1/{*path}` answers 404 with `{"error": "There is no such API endpoint."}`, whether or not the SPA is bundled, so an API caller sees the same error contract as for any other failure.
 - Non-GET/HEAD requests to an unmatched path outside `/api/v1/` get 405 from `ServeDir`.
 
-CORS (`build_cors_layer`), from `CORS_ALLOWED_ORIGIN` (`backend/src/config.rs`; blank or whitespace = unset):
+CORS (`web::cors_layer`, `backend/src/web.rs`), from `CORS_ALLOWED_ORIGIN` (`backend/src/config.rs`; blank or whitespace = unset):
 
 | Setting | Layer |
 |---|---|
-| unset | Allow origin `http://localhost:<SERVER_PORT>` only; methods GET/POST/PUT/PATCH/DELETE; any header. |
+| unset | No origin allowed: a page on any other origin can neither read an answer nor have a preflight approved. |
 | `*` | `CorsLayer::permissive()` with a startup warning. |
 | an origin | That origin only, same methods, any header. |
 | anything else (not a valid origin) | Startup refused with a configuration error naming `CORS_ALLOWED_ORIGIN`, as for other invalid settings (a short `MCP_TOKEN`, for example). Validated at config load, so the CORS layer never panics. |
 
-The bundled SPA is same-origin, so CORS never applies to it. The Vite dev server proxies, so it is same-origin from the browser too. The variable matters only when the SPA is hosted on another origin. `/mcp` is server-to-server and deliberately outside the CORS layer.
+The bundled SPA is same-origin, so CORS never applies to it. The Vite dev server proxies, so it is same-origin from the browser too. The variable matters only when the SPA is hosted on another origin, and the origin it names is also the one the request guard lets write from another site (deployment, Request guard). `/mcp` is server-to-server and deliberately outside the CORS layer.
 
 ## Failure and Degradation
 
@@ -243,7 +243,7 @@ The bundled SPA is same-origin, so CORS never applies to it. The Vite dev server
 | Delivery | SPA built by Vite, served as static files by the Axum binary with an `index.html` fallback | Separate web server / Node SSR; Next.js | One container, one origin, no CORS in production, and client routing works on reload. [inferred] |
 | Fallback status | `index.html` with 200 for paths outside `/api/v1/`; a JSON 404 for unknown `/api/v1/` paths | `index.html` with 404 for every unmatched path | A deep link is a real page and should not report 404 to tools, caches or the browser. An unknown API path is a genuine miss, and an API caller expects the JSON error body, not HTML. |
 | Missing frontend bundle | Plain page at `/` saying the frontend was not bundled | Empty 404 (API-only) | The one viewer who hits it is the owner after a bad build; an empty 404 gives no hint where to look. |
-| Invalid `CORS_ALLOWED_ORIGIN` | Refuse to start with a configuration error | Panic; fall back to the localhost default | Falling back would silently break the cross-origin host the setting exists for. Refusing the way other invalid settings are refused surfaces the mistake at deploy with a readable message, not a stack trace. |
+| Invalid `CORS_ALLOWED_ORIGIN` | Refuse to start with a configuration error | Panic; fall back to allowing no origin | Falling back would silently break the cross-origin host the setting exists for. Refusing the way other invalid settings are refused surfaces the mistake at deploy with a readable message, not a stack trace. |
 | Server state | Per-page fetch on mount via one `fetchJson` wrapper | React Query/SWR; a global store | Small app, one user. Fetch-on-view matches the backend's demand-driven refresh and keeps idle cost at zero. [inferred] |
 | Code splitting | `React.lazy` per page, one `Suspense` | Single bundle | Keeps Recharts out of pages without charts and the first load small. [inferred] |
 | Dashboard resilience | Feature calls caught to `null` individually | `Promise.all` failing the page | Losing one data source degrades only the features that depend on it (HLD goal). [inferred] |
@@ -262,7 +262,7 @@ The bundled SPA is same-origin, so CORS never applies to it. The Vite dev server
 | Lint/format | Biome (lint + format, React domain) | ESLint + Prettier | One fast tool and one config. [inferred] |
 | Styling | Inline `CSSProperties` objects + `sharedStyles` | CSS modules; Tailwind | No extra build step; styles live beside the component. [inferred] |
 | Browser dates | Local-calendar `YYYY-MM-DD` helpers to pre-fill form dates | `toISOString().slice(0,10)`; asking the server for its date | Every agronomic date is a lawn-local calendar day on the app's clock. The viewer's local calendar matches it for an owner at the lawn; UTC rolls over at 8 pm Eastern and would date evening applications a day late (stated in `utils/dates.ts`). |
-| CORS default | Allow only `http://localhost:<port>` when unset | Permissive; none | Same-origin SPA needs nothing; a cross-origin host must be named explicitly. [inferred] |
+| CORS with `CORS_ALLOWED_ORIGIN` unset | Allow no origin | `http://localhost:<SERVER_PORT>`; permissive | The bundled SPA and the Vite dev server's proxy are same-origin, so neither needs an allowed origin, and a page served from anywhere else must be named explicitly. `http://localhost:<SERVER_PORT>` is the viewer's own machine, not the server's: when TurfOps runs on another host, that origin is whatever other program the owner runs on that port, and the request guard accepts the allowed origin's writes whatever `Sec-Fetch-Site` says. |
 
 ## Open Questions & Future Decisions
 
@@ -290,6 +290,6 @@ The bundled SPA is same-origin, so CORS never applies to it. The Vite dev server
 - `frontend/src/styles/shared.ts`, `frontend/src/utils/dates.ts`, `frontend/src/utils/units.ts`
 - `frontend/vite.config.ts`, `frontend/biome.jsonc`, `frontend/tsconfig*.json`, `frontend/package.json`, `frontend/README.md`
 - `components/disease/TierBadge.tsx`, `components/disease/DailyRiskChart.tsx`, `components/timing/SoilSeasonChart.tsx`, `components/timing/SoilSeasonTable.tsx`, `components/InventoryBadge.tsx`, `components/AlertCard.tsx`
-- `backend/src/main.rs` (router, SPA fallback, `build_cors_layer`), `backend/src/api/json_errors.rs` (API 404 and JSON error bodies), `backend/src/config.rs` (`CORS_ALLOWED_ORIGIN`, `SERVER_PORT`), `backend/src/error.rs` (error body)
+- `backend/src/main.rs` (router, SPA fallback), `backend/src/web.rs` (`cors_layer`), `backend/src/api/json_errors.rs` (API 404 and JSON error bodies), `backend/src/config.rs` (`CORS_ALLOWED_ORIGIN`, `SERVER_PORT`), `backend/src/error.rs` (error body)
 - `.github/workflows/ci.yml`, `.github/workflows/docker-publish.yml`, `Dockerfile` (frontend build stage, `STATIC_DIR`)
 - `docs/high-level-design.md`; `docs/timing-windows.md` (card and badge conventions)
