@@ -86,6 +86,8 @@ Tagged releases are also available by version (e.g., `ghcr.io/chainringlabs/turf
 - (Optional) OpenWeatherMap API key, only if you choose it as the forecast provider (Open-Meteo and the National Weather Service need none)
 - (Optional) [OpenRouter](https://openrouter.ai) API key to enable the Landscape Maintenance feature
 
+TurfOps has no sign-in: read [Who can reach it](#who-can-reach-it) before you start it anywhere but your own computer.
+
 ### 1. Configure
 
 You can either use the pre-built image from GHCR or build from source.
@@ -174,6 +176,21 @@ docker compose up -d
 
 The PostgreSQL 18 data stays in the volume under `old/18`, and `turfops.dump` is a second copy of it.
 
+## Who can reach it
+
+TurfOps has no sign-in. Anyone who can open its address can read and change everything in it: the application log, the lawn's location, the Home Assistant connection and sensors, and the paid assistants. It never shows a stored token or key, but it uses them for whoever is asking. Decide who can reach it before you start it.
+
+| How you run it | Who can reach it | What to do |
+|---|---|---|
+| The container's port on your home network (the example stack) | Every device on that network, guests' and smart devices included | Only on a network you trust. The example publishes port 3000 on every interface; to keep TurfOps to one computer, publish it as `127.0.0.1:3000:3000` |
+| Behind a reverse proxy such as Traefik | Whoever the proxy lets through | If the proxy is reachable from outside your network, put a sign-in on it (forward authentication, for example). Set `ALLOWED_HOSTS` to the name you open TurfOps by |
+| Behind a Cloudflare Tunnel | Whoever the tunnel lets through | Put a Cloudflare Access policy that requires a sign-in on the tunnel's hostname: a tunnel on its own makes TurfOps public. Set `ALLOWED_HOSTS` to that hostname |
+
+- **Don't put TurfOps on the internet without a sign-in in front of it.**
+- **Behind a proxy or tunnel, don't also publish the port on your network.** A published port goes around the proxy's sign-in. With Compose, remove the `ports:` entry of `app` and let the proxy reach `app:3000` on the Compose network, or publish it on `127.0.0.1` when the proxy runs on the same host.
+- TurfOps serves plain HTTP. TLS comes from the proxy or tunnel.
+- `/mcp` and `/api/v1/sensor-readings` check their own bearer tokens; everything else relies on the choices above.
+
 ## Environment Variables
 
 All configuration is done through environment variables. When running with Docker Compose, set these in a `.env` file in the project root.
@@ -256,6 +273,8 @@ Enables plan generation on the **Landscape** page and product identification on 
 
 The older names `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`, `OPENROUTER_ENABLED` and `OPENROUTER_BASE_URL` are still read, each only when its `LLM_*` counterpart is not set, so an existing install keeps working.
 
+> **Set a strict spending limit at your provider before you add a key.** TurfOps has no sign-in and does not limit how often the assistants are called, so anyone who can reach it can make paid requests by adding or regenerating a plant or a product. Give TurfOps a key of its own with a low hard limit (on OpenRouter, a credit limit on the key).
+
 > **Feature flag behavior**: The **presence of `LLM_API_KEY` is the feature flag** — there is no separate toggle. `LLM_ENABLED` is a second kill-switch you can flip without rotating the key. When disabled:
 >
 > - The `/landscape` page still loads, but adding a plant or regenerating a plan returns a clear `503 — OpenRouter not configured` error.
@@ -296,7 +315,7 @@ curl -X POST http://localhost:3000/api/v1/sensor-readings \
 | `SERVER_HOST` | Bind address | `0.0.0.0` |
 | `SERVER_PORT` | HTTP port | `3000` |
 | `STATIC_DIR` | Path to frontend static files | `/app/static` (in container) |
-| `ALLOWED_HOSTS` | Host names TurfOps answers for, comma-separated with no scheme or port. Needed only when you open TurfOps by a real domain (for example behind a reverse proxy). IP addresses, `localhost`, single-label names and names ending in `.local`, `.home.arpa` or `.internal` always work. A request for any other name gets a 403 telling you to add it here. `*` allows every name | *(empty)* |
+| `ALLOWED_HOSTS` | Host names TurfOps answers for, comma-separated with no scheme or port. Needed only when you open TurfOps by a real domain (for example behind a reverse proxy). IP addresses, `localhost`, single-label names and names ending in `.local`, `.home.arpa`, `.internal` or `.localhost` always work. A request for any other name gets a 403 telling you to add it here. `*` allows every name | *(empty)* |
 | `CORS_ALLOWED_ORIGIN` | An origin other than TurfOps's own that may call the API from a browser (the Vite dev server opened by a LAN address, for example) | *(empty)* |
 | `RUST_LOG` | Log level (`error`, `warn`, `info`, `debug`, `trace`) | `info` |
 
