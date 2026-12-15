@@ -173,8 +173,9 @@ impl OpenRouterClient {
 
         let raw: serde_json::Value = serde_json::from_slice(&body).map_err(|e| {
             failed(format!(
-                "OpenRouter response parse: {}",
-                without_the_text(&e)
+                "OpenRouter answered {status} with a body that is not JSON ({}): {}",
+                without_the_text(&e),
+                self.excerpt(&String::from_utf8_lossy(&body))
             ))
         })?;
 
@@ -183,30 +184,40 @@ impl OpenRouterClient {
             .and_then(|v| v.as_str())
             .ok_or_else(|| {
                 failed(format!(
-                    "OpenRouter response missing content: {}",
+                    "OpenRouter answered {status} without content: {}",
                     self.excerpt(&raw.to_string())
                 ))
             })?;
 
         serde_json::from_str::<T>(content).map_err(|e| {
             failed(format!(
-                "OpenRouter {schema_name} JSON invalid: {} (raw: {})",
+                "OpenRouter answered {status}, but its {schema_name} content does not fit the \
+                 schema ({}): {}",
                 without_the_text(&e),
                 self.excerpt(content)
             ))
         })
     }
 
-    /// Upstream text as it may be logged: the key replaced, then cut to its first
-    /// `LOGGED_CHARS` characters, so no piece of the key survives the cut.
+    /// Upstream text as it may be logged: the key replaced, as written and as escaped
+    /// inside a JSON string, then cut to its first `LOGGED_CHARS` characters, so no piece
+    /// of the key survives the cut.
     // @spec PLANT-AI-013
     fn excerpt(&self, text: &str) -> String {
         let key = self.config.api_key.as_str();
-        let redacted = if key.is_empty() {
-            text.to_string()
-        } else {
-            text.replace(key, "[key]")
-        };
+        let mut redacted = text.to_string();
+        if !key.is_empty() {
+            // The escaped form is the longer one, so it goes first.
+            let quoted = serde_json::to_string(key).unwrap_or_default();
+            let escaped = quoted
+                .strip_prefix('"')
+                .and_then(|q| q.strip_suffix('"'))
+                .unwrap_or(key);
+            if escaped != key {
+                redacted = redacted.replace(escaped, "[key]");
+            }
+            redacted = redacted.replace(key, "[key]");
+        }
         redacted.chars().take(LOGGED_CHARS).collect()
     }
 }

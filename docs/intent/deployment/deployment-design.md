@@ -97,7 +97,7 @@ Both services `restart: unless-stopped`. Host port 5433 exposes Postgres for a l
 | `LLM_ENABLED` | on | `true` | `true`, `1` or `yes` in any letter case → on; any other value, blank included → off; unset → `OPENROUTER_ENABLED`, read the same way |
 | `LLM_API_KEY` | unset | `""` | empty/whitespace → `OPENROUTER_API_KEY`; that empty too = not configured |
 | `LLM_MODEL` | `anthropic/claude-haiku-4.5` | same | not validated; empty/whitespace → `OPENROUTER_MODEL`, then the default |
-| `LLM_BASE_URL` | `https://openrouter.ai/api/v1` | `""` | any OpenAI-compatible chat-completions endpoint; empty/whitespace → `OPENROUTER_BASE_URL`, then the default |
+| `LLM_BASE_URL` | `https://openrouter.ai/api/v1` | `""`, with `OPENROUTER_BASE_URL` passed beside it | any OpenAI-compatible chat-completions endpoint; empty/whitespace → `OPENROUTER_BASE_URL`, then the default. Compose passes both names rather than nesting one in the other, so a blank `LLM_BASE_URL` still reaches the backend's fallback instead of sending the key to the default endpoint |
 | `MCP_TOKEN` | unset | `""` | trimmed; empty = `/mcp` not mounted; set but < 32 chars → `Config` error, process exits (`mcp/config.rs`) |
 | `LAWN_NAME`, `LAWN_GRASS_TYPE`, `LAWN_USDA_ZONE` | `Main Lawn`, `TallFescue`, `7a` | same | unknown grass → warn, TallFescue |
 | `LAWN_SOIL_TYPE`, `LAWN_SIZE_SQFT`, `LAWN_IRRIGATION_TYPE` | none | `""` | unknown / unparseable → warn, none |

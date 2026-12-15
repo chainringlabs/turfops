@@ -119,24 +119,41 @@ fn every_optional_setting_passes_through_empty_or_defaulted() {
     }
 }
 
-/// Every setting name the configuration loader reads.
-fn settings_the_backend_reads() -> Vec<&'static str> {
+/// Every setting name the backend reads: the configuration loader's, and those read
+/// directly from the environment anywhere in the production code (`RUST_LOG`, `STATIC_DIR`).
+fn settings_the_backend_reads() -> Vec<String> {
     const LOAD: &str = include_str!("../config/load.rs");
-    let mut names: Vec<&str> = LOAD
+    let setting = |s: &&str| {
+        s.len() > 3
+            && s.bytes()
+                .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'_')
+            && !s.ends_with('_')
+            && s.contains('_')
+    };
+    let mut names: Vec<String> = LOAD
         .split('"')
         .skip(1)
         .step_by(2)
-        .filter(|s| {
-            s.len() > 3
-                && s.bytes()
-                    .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'_')
-                && !s.ends_with('_')
-                && s.contains('_')
-        })
+        .filter(setting)
+        .map(str::to_string)
         .collect();
+    for file in crate::test_support::production_sources() {
+        let code = crate::test_support::production_code(&file);
+        for read in code.split("env::var(\"").skip(1) {
+            let name = read.split('"').next().unwrap();
+            if setting(&name) {
+                names.push(name.to_string());
+            }
+        }
+    }
     names.sort_unstable();
     names.dedup();
-    assert!(names.len() > 30, "{names:?}");
+    for direct in ["RUST_LOG", "STATIC_DIR"] {
+        assert!(
+            names.iter().any(|n| n == direct),
+            "{direct} found: {names:?}"
+        );
+    }
     names
 }
 
@@ -161,20 +178,28 @@ fn every_setting_the_backend_reads_is_passed() {
         "OWM_LATITUDE",
         "OWM_LONGITUDE",
     ];
-    let passed: Vec<&str> = app_environment().into_iter().map(|(k, _)| k).collect();
+    let env = app_environment();
+    let passed = |name: &str| env.iter().any(|(k, _)| *k == name);
     for name in settings_the_backend_reads() {
+        let name = name.as_str();
         if LEGACY.contains(&name) {
+            // Passed beside its LLM_* name, or as the fallback inside it.
             let modern = name.replace("OPENROUTER_", "LLM_");
-            let value = app_environment()
-                .into_iter()
+            let nested = env
+                .iter()
                 .find(|(k, _)| *k == modern)
-                .map(|(_, v)| v);
-            assert!(
-                value.is_some_and(|v| v.contains(&format!("${{{name}:-"))),
-                "{modern} falls back to {name}: {value:?}"
-            );
+                .is_some_and(|(_, v)| v.contains(&format!("${{{name}:-")));
+            assert!(passed(name) || nested, "{name} reaches the backend");
         } else if !RETIRED.contains(&name) {
-            assert!(passed.contains(&name), "{name} is not passed");
+            assert!(passed(name), "{name} is not passed");
         }
     }
+    // A blank LLM_BASE_URL is unset to the backend, which then reads OPENROUTER_BASE_URL:
+    // nesting one in the other would leave the backend nothing to fall back on, and the
+    // key would go to the default endpoint.
+    assert!(
+        env.contains(&("LLM_BASE_URL", "${LLM_BASE_URL:-}")),
+        "{env:?}"
+    );
+    assert!(passed("OPENROUTER_BASE_URL"));
 }

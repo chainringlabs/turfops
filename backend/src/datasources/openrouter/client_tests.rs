@@ -236,9 +236,10 @@ async fn a_reply_over_1_mib_is_a_failed_completion() {
         assert!(err.owner_message().contains("plan assistant"), "{err}");
         assert!(logged_detail(err).contains("cap"), "declared: {declared}");
     }
-    // A failure's body is capped the same way.
+    // A failure's body is refused at the cap the same way, not read whole and then cut.
     let (url, _) = crate::test_support::stub_http_script(vec![answer(500, &padded)]).await;
     let detail = logged_detail(plan_from(url, "test_key").await.unwrap_err());
+    assert!(detail.contains("cap"), "{detail}");
     assert!(detail.len() < 4096, "{} bytes logged", detail.len());
 }
 
@@ -269,5 +270,44 @@ async fn a_logged_excerpt_has_no_key_and_at_most_2000_characters() {
             detail.matches('é').count() >= 1989,
             "{what}: the start is kept"
         );
+    }
+}
+
+// @spec PLANT-AI-013, PLANT-AI-009
+#[tokio::test]
+async fn a_key_echoed_inside_json_is_replaced_too() {
+    // A key with characters JSON escapes, echoed by a gateway inside a JSON error body.
+    let key = r#"sk-test\with"quote-SECRETTAIL"#;
+    let echoed = serde_json::json!({ "error": { "received_key": key } }).to_string();
+    assert!(
+        !echoed.contains(key),
+        "the body holds only the escaped form"
+    );
+    let (url, _) =
+        crate::test_support::stub_http_script(vec![answer(401, echoed.as_bytes())]).await;
+    let detail = logged_detail(plan_from(url, key).await.unwrap_err());
+    assert!(!detail.contains("SECRETTAIL"), "{detail}");
+    assert!(detail.contains("[key]"), "{detail}");
+}
+
+// @spec PLANT-AI-007
+#[tokio::test]
+async fn every_failed_reply_logs_its_status_and_an_excerpt() {
+    let html = b"<html><body>502 Bad Gateway from the proxy</body></html>".to_vec();
+    let no_content = br#"{"choices":[{"message":{}}],"note":"empty reply"}"#.to_vec();
+    let wrong_shape = completion(&serde_json::json!({ "tasks": "not a list" })).into_bytes();
+    for (what, body, seen) in [
+        (
+            "a body that is not JSON",
+            html,
+            "Bad Gateway from the proxy",
+        ),
+        ("a reply without content", no_content, "empty reply"),
+        ("content that misses the schema", wrong_shape, "not a list"),
+    ] {
+        let (url, _) = crate::test_support::stub_http_script(vec![answer(200, &body)]).await;
+        let detail = logged_detail(plan_from(url, "test_key").await.unwrap_err());
+        assert!(detail.contains("200"), "{what}: no status in {detail}");
+        assert!(detail.contains(seen), "{what}: no excerpt in {detail}");
     }
 }
