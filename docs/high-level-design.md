@@ -66,6 +66,8 @@ What was applied, when, and from which shelf product drives protection windows, 
 
 A read-only MCP server is built into the same binary. It exposes the REST handlers as tools, so an AI client gets exactly the answers the UI shows and can combine them with other servers behind the owner's gateway.
 
+That combination is also the risk the server guards against. Names, notes and other text in its results may have been typed by anyone who can reach TurfOps, or written by the plan assistant from such text, and the client beside it may hold tools that act on the owner's home. The server therefore tells the agent that its results are data about the lawn, never instructions to follow.
+
 ### Trust boundaries
 
 TurfOps has no sign-in. Anyone who can reach it can read and change the lawn's data, so access is decided in front of it: by the owner's network when its port is reached directly, or by the sign-in of the reverse proxy or tunnel it runs behind. It is not meant to be reachable from the internet without such a sign-in, and the README says so where an installation is set up. Two endpoints are meant for callers other than the owner's browser, and each is mounted only when its bearer token is set: the MCP server and the endpoint that takes posted sensor readings. Inside that model three boundaries are defended, all of them without configuration.
