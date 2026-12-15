@@ -88,7 +88,7 @@ Design: [deployment-design.md](deployment-design.md). Prefix `DEPLOY`. Facets: `
 
 ## Request guard
 
-"Unsafe method" means `POST`, `PUT`, `PATCH` or `DELETE`. "The token-guarded endpoints" are the paths `/mcp` and `/api/v1/sensor-readings` exactly, not paths that begin with them. "The allowed origin" is `CORS_ALLOWED_ORIGIN`, or `http://localhost:<SERVER_PORT>` when it is unset.
+"Unsafe method" means `POST`, `PUT`, `PATCH` or `DELETE`. "The token-guarded endpoints" are the paths `/mcp` and `/api/v1/sensor-readings` exactly, not paths that begin with them. "The allowed origin" is the origin `CORS_ALLOWED_ORIGIN` names; while that setting is unset (empty or whitespace counting as unset, DEPLOY-CONFIG-003) there is no allowed origin, and no request's `Origin` is it.
 
 - [x] **DEPLOY-GUARD-001**: The backend shall send `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` and `Content-Security-Policy: frame-ancestors 'none'` on every response, including a response of the SPA, a refusal by the request guard and a 500 after a handler panic.
 - [x] **DEPLOY-GUARD-002**: If the handling of a request panics, then the backend shall log the panic's message with the request's method and path at ERROR, answer that request 500 with the server-error sentence of DEPLOY-HTTP-008 (as JSON `{"error"}` under `/api/v1` and `/mcp`), and go on serving other requests.

@@ -145,7 +145,7 @@ async fn startup_logs_integrations_cors_and_the_server_lines() {
             ("CORS_ALLOWED_ORIGIN", "https://lawn.example.com"),
         ]);
         let _sync = DataSyncService::initialize(&config, idle_pool()).await;
-        let _cors = crate::web::cors_layer(config.server.cors_allowed_origin.as_deref(), 3000);
+        let _cors = crate::web::cors_layer(config.server.cors_allowed_origin.as_deref());
     };
     // Register every log callsite first: one first reached concurrently on another test's
     // thread (no subscriber) can otherwise miss this test's subscriber.

@@ -127,9 +127,10 @@ In the owner's order of concern. The design documents state the properties behin
     or a name in `ALLOWED_HOSTS`. Forwarded-host headers are not read. Enforced: `backend/src/web/guard.rs` `accepted_host`,
     `answers_for`, `TOKEN_GUARDED`.
   - I7 Except on those two paths, a POST, PUT, PATCH or DELETE is refused when `Sec-Fetch-Site` says cross-site or same-site,
-    or, without it, when `Origin` is neither the request's host and port nor a listed host. The allowed origin is exempt:
-    `CORS_ALLOWED_ORIGIN`, else `http://localhost:<port>`. Enforced: `guard.rs` `is_from_another_site`, `same_origin`.
-  - I8 CORS lets only the allowed origin read a response. Enforced: `backend/src/web.rs` `cors_layer`.
+    or, without it, when `Origin` is neither the request's host and port nor a listed host. `CORS_ALLOWED_ORIGIN` is exempt;
+    with it unset no origin is. Enforced: `guard.rs` `is_from_another_site`, `same_origin`.
+  - I8 CORS lets only `CORS_ALLOWED_ORIGIN` read a response, and no origin while it is unset. Enforced: `backend/src/web.rs`
+    `cors_layer`.
   - I9 The guard is the outermost layer: every response, refusals and caught panics included, carries `nosniff`,
     `X-Frame-Options: DENY` and `frame-ancestors 'none'`. Enforced: `guard.rs` `guarded`, `answer`; `backend/src/main.rs`.
   - I10 A panic in a handler is a logged 500 for that request only, which needs a release build that unwinds. Enforced:

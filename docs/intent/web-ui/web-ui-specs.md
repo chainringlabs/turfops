@@ -92,7 +92,7 @@ Design: [web-ui-design.md](web-ui-design.md). Prefix `UI`. Facets: `SHELL` (entr
 - [x] **UI-SRV-001**: Where `STATIC_DIR/index.html` exists (default `./static`), the server shall serve existing files from `STATIC_DIR` and answer every other unmatched GET or HEAD path outside `/api/v1/` with `index.html` and status 200, so client routes load on reload and from deep links.
 - [x] **UI-SRV-002**: If `STATIC_DIR/index.html` does not exist, then the server shall log a warning at startup and serve the API without the SPA.
 - [x] **UI-SRV-003**: The server shall reject `/api/v1` request bodies larger than 1 MB.
-- [x] **UI-SRV-004**: While `CORS_ALLOWED_ORIGIN` is unset, blank or whitespace, the server shall allow cross-origin `/api/v1` requests only from `http://localhost:<SERVER_PORT>`, with methods GET, POST, PUT, PATCH and DELETE and any header.
+- [x] **UI-SRV-004**: While `CORS_ALLOWED_ORIGIN` is unset, blank or whitespace, the server shall send no `Access-Control-Allow-Origin` header on any `/api/v1` response, a preflight's included, whatever the request's `Origin`.
 - [x] **UI-SRV-005**: Where `CORS_ALLOWED_ORIGIN` is `*`, the server shall allow any origin and log a warning at startup.
 - [x] **UI-SRV-006**: Where `CORS_ALLOWED_ORIGIN` names one origin, the server shall allow cross-origin `/api/v1` requests only from that origin, with methods GET, POST, PUT, PATCH and DELETE and any header.
 - [x] **UI-SRV-008**: When a request path under `/api/v1/` matches no API route, the server shall respond 404 with the JSON API error body `{"error": "<message>"}` (UI-ERR-001), never the SPA's `index.html`, whether or not the SPA is bundled.

@@ -63,7 +63,6 @@ pub struct Policy {
     pub hosts: AllowedHosts,
     /// `CORS_ALLOWED_ORIGIN` as configured: `None`, `*`, or one origin.
     pub cors_origin: Option<String>,
-    pub port: u16,
 }
 
 const REFUSED_HOST: &str = "TurfOps isn't set up to answer at this address. Add its host name \
@@ -216,13 +215,16 @@ impl Guard {
     fn is_from_another_site(&self, request: &Request, host: &(String, Option<u16>)) -> bool {
         let header = |name: &str| request.headers().get(name).and_then(|v| v.to_str().ok());
         let origin = header(ORIGIN.as_str()).map(|o| o.trim_end_matches('/'));
-        let allowed = match self.policy.cors_origin.as_deref() {
+        // With no CORS_ALLOWED_ORIGIN no origin is excepted: the app's own pages pass below.
+        match self.policy.cors_origin.as_deref() {
             Some("*") => return false,
-            Some(configured) => configured.trim_end_matches('/').to_string(),
-            None => format!("http://localhost:{}", self.policy.port),
-        };
-        if origin.is_some_and(|o| o.eq_ignore_ascii_case(&allowed)) {
-            return false;
+            Some(configured) => {
+                let allowed = configured.trim_end_matches('/');
+                if origin.is_some_and(|o| o.eq_ignore_ascii_case(allowed)) {
+                    return false;
+                }
+            }
+            None => {}
         }
         match (header("sec-fetch-site"), origin) {
             (Some("cross-site" | "same-site"), _) => true,

@@ -33,10 +33,10 @@ const NOT_BUNDLED: &str = "<!doctype html><title>TurfOps</title><p>TurfOps is ru
 but the web frontend was not bundled into this build. The API is at <code>/api/v1/</code>.\
 </p>";
 
-/// Build CORS layer from config. Defaults to same-origin (the server's own address)
-/// when CORS_ALLOWED_ORIGIN is not set. Set to "*" for permissive access.
+/// The CORS layer for `/api/v1`: with `CORS_ALLOWED_ORIGIN` unset no other origin is
+/// allowed (the bundled SPA is same-origin and needs none); `*` allows every origin.
 // @spec UI-SRV-004, UI-SRV-005, UI-SRV-006
-pub fn cors_layer(origin: Option<&str>, port: u16) -> CorsLayer {
+pub fn cors_layer(origin: Option<&str>) -> CorsLayer {
     use axum::http::Method;
 
     let methods = vec![
@@ -66,13 +66,8 @@ pub fn cors_layer(origin: Option<&str>, port: u16) -> CorsLayer {
                 .allow_headers(tower_http::cors::Any)
         }
         None => {
-            // Default: allow only from the server's own origin (same host/port)
-            let default_origin = format!("http://localhost:{port}");
-            tracing::info!(origin = %default_origin, "CORS defaulting to localhost origin");
+            tracing::info!("CORS_ALLOWED_ORIGIN not set — no other origin may call the API");
             CorsLayer::new()
-                .allow_origin(default_origin.parse::<axum::http::HeaderValue>().unwrap())
-                .allow_methods(methods)
-                .allow_headers(tower_http::cors::Any)
         }
     }
 }

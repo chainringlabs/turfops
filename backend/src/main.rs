@@ -295,7 +295,6 @@ async fn main() -> anyhow::Result<()> {
     let app = api::json_errors::with_json_errors(app)
         .layer(web::cors_layer(
             config.server.cors_allowed_origin.as_deref(),
-            config.server.port,
         ))
         .with_state(state.clone());
 
@@ -322,7 +321,6 @@ async fn main() -> anyhow::Result<()> {
         web::guard::Policy {
             hosts: config.server.allowed_hosts.clone(),
             cors_origin: config.server.cors_allowed_origin.clone(),
-            port: config.server.port,
         },
     );
 

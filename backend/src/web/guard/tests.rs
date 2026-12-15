@@ -16,7 +16,6 @@ fn policy(hosts: &str, cors_origin: Option<&str>) -> Policy {
     Policy {
         hosts: AllowedHosts::parse(hosts).0,
         cors_origin: cors_origin.map(str::to_string),
-        port: 3000,
     }
 }
 
@@ -346,21 +345,95 @@ async fn a_write_the_browser_calls_cross_site_is_refused() {
 // @spec DEPLOY-GUARD-007
 #[tokio::test]
 async fn the_allowed_origin_may_write_from_another_site() {
-    // The default allowed origin is the server's own localhost origin.
-    let default = write(Method::POST)
-        .with("Host", "192.168.1.5:3000")
-        .with("Origin", "http://localhost:3000")
-        .with("Sec-Fetch-Site", "cross-site");
-    assert_eq!(
-        default.to(app(policy("", None))).await.status(),
-        StatusCode::OK
-    );
     let configured = write(Method::POST)
         .with("Host", "localhost:3000")
         .with("Origin", "http://localhost:5173")
         .with("Sec-Fetch-Site", "same-site");
     let allowed = policy("", Some("http://localhost:5173"));
     assert_eq!(configured.to(app(allowed)).await.status(), StatusCode::OK);
+}
+
+// @spec DEPLOY-GUARD-007, DEPLOY-GUARD-008
+#[tokio::test]
+async fn with_no_cors_origin_no_other_origin_may_write() {
+    // TurfOps on another machine; the page is whatever the viewer runs on their own
+    // `localhost` at the same port.
+    for site in ["cross-site", "same-site"] {
+        let flagged = write(Method::POST)
+            .with("Host", "192.168.1.5:3000")
+            .with("Origin", "http://localhost:3000")
+            .with("Sec-Fetch-Site", site);
+        let response = flagged.to(app(policy("", None))).await;
+        assert_eq!(response.status(), StatusCode::FORBIDDEN, "{site}");
+        assert_eq!(error_of(response).await, REFUSED_SITE);
+    }
+    for host in ["192.168.1.5:3000", "fridge:3000", "turfops.home.arpa:3000"] {
+        let unflagged = write(Method::DELETE)
+            .with("Host", host)
+            .with("Origin", "http://localhost:3000");
+        let response = unflagged.to(app(policy("", None))).await;
+        assert_eq!(response.status(), StatusCode::FORBIDDEN, "{host}");
+        assert_eq!(error_of(response).await, REFUSED_SITE);
+    }
+}
+
+// @spec DEPLOY-GUARD-008, DEPLOY-GUARD-010
+#[tokio::test]
+async fn with_no_cors_origin_the_app_on_the_viewers_own_machine_may_write() {
+    // (Host, Origin, Sec-Fetch-Site, ALLOWED_HOSTS)
+    let cases = [
+        // The browser on the machine TurfOps runs on.
+        (
+            "localhost:3000",
+            "http://localhost:3000",
+            Some("same-origin"),
+            "",
+        ),
+        ("localhost:3000", "http://localhost:3000", None, ""),
+        (
+            "127.0.0.1:3000",
+            "http://127.0.0.1:3000",
+            Some("same-origin"),
+            "",
+        ),
+        ("127.0.0.1:3000", "http://127.0.0.1:3000", None, ""),
+        // A container published on another port (`-p 8080:3000`).
+        ("localhost:8080", "http://localhost:8080", None, ""),
+        // The Vite dev server, whose proxy rewrites Host.
+        (
+            "localhost:3000",
+            "http://localhost:5173",
+            Some("same-origin"),
+            "",
+        ),
+        // A tunnel or reverse proxy that keeps Host.
+        (
+            "lawn.example.com",
+            "https://lawn.example.com",
+            Some("same-origin"),
+            "lawn.example.com",
+        ),
+        // One that rewrites Host, over plain http.
+        (
+            "turfops:3000",
+            "http://lawn.example.com",
+            None,
+            "lawn.example.com",
+        ),
+    ];
+    for (host, origin, site, allowed) in cases {
+        let mut request = write(Method::POST)
+            .with("Host", host)
+            .with("Origin", origin);
+        if let Some(site) = site {
+            request = request.with("Sec-Fetch-Site", site);
+        }
+        assert_eq!(
+            request.to(app(policy(allowed, None))).await.status(),
+            StatusCode::OK,
+            "{host} from {origin} ({site:?})"
+        );
+    }
 }
 
 // @spec DEPLOY-GUARD-008
