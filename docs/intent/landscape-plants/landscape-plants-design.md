@@ -98,16 +98,19 @@ On read, an unknown `plant_type` string falls back to `Other` with a warning log
 | Model | `LLM_MODEL` | `anthropic/claude-haiku-4.5`, OpenRouter's dotted model id, wherever a default is supplied (backend config and Docker Compose) (PLANT-AI-010) |
 | Enabled | `LLM_ENABLED` is `true`, `1` or `yes` in any case (Deployment, DEPLOY-CONFIG-013) | true |
 | Base URL | `LLM_BASE_URL` | `https://openrouter.ai/api/v1` |
+| Connect / request timeout | constants | 5 s / 60 s |
+| Largest response read | constant | 1 MiB |
 
 Each setting also has the `OPENROUTER_*` name it replaced, read as Deployment defines (DEPLOY-CONFIG-019).
-| Connect / request timeout | constants | 5 s / 60 s |
+
+The client keeps the outbound rules every other client keeps (HLD, Trust boundaries): it follows a redirect only to the origin it asked, at most 5 in a row (`datasources::body::same_origin_redirects`), and reads a response, success or failure, only up to its cap (`body::read_capped`). The endpoint is the owner's choice and may be a gateway in front of a provider; the rules keep a misconfigured or compromised endpoint from sending the key's requests to another origin or exhausting the server's memory.
 
 `complete_json<T>(system_prompt, user_prompt, schema_name, schema, temperature)` is the single request path:
 
 1. If the client is disabled, it returns `TurfOpsError::disabled(Source::PlanAssistant)` without calling out: a 503 saying the plan assistant is turned off and that `LLM_ENABLED=true` turns it on.
 2. It POSTs `/chat/completions` with the system prompt marked `cache_control: ephemeral` (prompt caching), the user prompt, `response_format: json_schema` with `strict: true`, and the temperature.
 3. Every request carries a bearer key, **`HTTP-Referer: https://github.com/chainringlabs/turfops`** and **`X-Title: TurfOps`**, so OpenRouter's console attributes the traffic to this app.
-4. A transport error (formatted without the URL), a non-2xx status, an unparseable body, missing `choices[0].message.content`, or content that does not deserialize into `T` all map to `TurfOpsError::unavailable(Source::PlanAssistant, detail)`, which the API returns as **503** "The plan assistant couldn't answer just now. Try again in a few minutes." The detail (upstream status and body, or the raw model content) is logged at WARN and never reaches the response. Product endpoints re-word the same errors for products (`for_products()`, owned by Product inventory).
+4. A transport error (formatted without the URL), a non-2xx status, a response over the cap, an unparseable body, missing `choices[0].message.content`, or content that does not deserialize into `T` all map to `TurfOpsError::unavailable(Source::PlanAssistant, detail)`, which the API returns as **503** "The plan assistant couldn't answer just now. Try again in a few minutes." The detail is logged at WARN and never reaches the response. It is the upstream status, and an excerpt of the upstream body or of the raw model content: every occurrence of the API key, as written or as escaped inside a JSON string, replaced by `[key]` and then cut to its first 2,000 characters, so no part of the key survives the cut, since a gateway may echo the request, headers included, in an error reply. Product endpoints re-word the same errors for products (`for_products()`, owned by Product inventory).
 
 The `Debug` impl for `OpenRouterConfig` redacts the key. Startup logs the configured model at INFO.
 
@@ -242,6 +245,8 @@ The API client (`frontend/src/api/client.ts`) exports `updatePlant` for the edit
 | OpenRouter attribution | `HTTP-Referer` and `X-Title` on every request | No attribution headers | Owner decision: LLM spend is tracked per app on the OpenRouter console, and unattributed calls cannot be told apart. |
 | Client sharing | One client and `complete_json` path; each feature owns its prompt and schema module | A client per feature | One place for the key, timeouts, headers, prompt caching and error mapping. [inferred] |
 | Prompt caching | System prompt marked `cache_control: ephemeral` | No caching | The system prompt is large and identical across calls. [inferred] |
+| Response cap | 1 MiB for every reply, success or failure | The 64 MiB of the public weather sources; no cap | A plan or product profile is a few tens of kilobytes even at the model's longest; 1 MiB leaves ample room and keeps one reply from holding much memory. The weather sources' cap is sized for year-long data files. |
+| Upstream detail in the log | Status plus the first 2,000 characters of the body or model content, with the key replaced | The whole body; the status alone | The body names the cause (no credit, unknown model, a schema the model broke), which the owner needs to fix it. A whole body can be as large as the cap, and an endpoint that echoes the request would put the key in the log. |
 | Amounts in plan text | Agronomic amounts (mulch depth, nutrient amounts) allowed; product label rates and pesticide rates never | No amounts at all; pass the LLM's text through unconstrained | HLD: agronomic amounts are part of the advice, while how much of a product to apply is set by its label, the legal authority, above all for pesticides. |
 | Which "today" | The lawn's local date (the app's `Clock`) for windows, lead-in, completion and status | The UTC date; the viewer's browser date | HLD: every agronomic date is a lawn-local calendar day on one clock. |
 
@@ -261,7 +266,7 @@ The API client (`frontend/src/api/client.ts`) exports `updatePlant` for the edit
 3. **Profile scoping.** Get, update, delete and refresh act by id without checking the profile (`db/plant_queries.rs:22`, `:74`, `:143`). This is harmless for a single-lawn app.
 4. **Divergence: Watering answers last 120 days** (FEED-STATE-010, owned by the Recommendation feed). `PlantMaintenance` falls to the seasonal episode (`models/recommendation_state.rs:46`), so answering a dry-spell reminder hides it for a whole season. Intent: the 7-day weather episode.
 5. **Attribution constants are hardcoded.** The owner's guidance prefers taking the app name from config or `Cargo.toml`.
-6. **Size limits.** `pages/Landscape.tsx` is 683 lines, over the 300-line limit. Functions over 50 lines: `generate_plant_maintenance_recommendations` (88), `build_plant_activities` (65), `api::plants::create_plant` (82), `OpenRouterClient::complete_json` (85).
+6. **Size limits.** `pages/Landscape.tsx` is 683 lines, over the 300-line limit. Functions over 50 lines: `generate_plant_maintenance_recommendations` (88), `build_plant_activities` (65), `api::plants::create_plant` (82), `OpenRouterClient::complete_json` (94).
 7. **Doc-precision gap.** The thresholds are 2.5 mm and 25 mm, which are about 0.098" and 0.984". The docs say "≥ 0.1"" and "≥ 1"".
 
 ## References

@@ -210,7 +210,8 @@ In the owner's order of concern. The design documents state the properties behin
   - I28 Refreshing a product's profile changes no stored fact; it returns suggestions. Enforced:
     `backend/src/api/products/refresh.rs` `refresh_product_profile`.
   - I29 No request can change the LLM endpoint, and a turned-off assistant makes no call. Enforced: `backend/src/config/load.rs`
-    `assistant_config`; `openrouter.rs` `complete_json`.
+    `assistant_config`; `openrouter.rs` `complete_json`. The client follows no redirect off its origin, reads at most 1 MiB, and
+    logs at most 2,000 characters of a reply, the key replaced first. Enforced: `openrouter.rs` `new`, `RESPONSE_CAP`, `excerpt`.
 - sinks: plan text and severity in the feed and in MCP results; the owner's LLM spend
 ### S7 Configuration, container and example stack
 - paths: `backend/src/config.rs`, `backend/src/config/**`, `backend/src/logging.rs`, `backend/src/health_probe.rs`,
