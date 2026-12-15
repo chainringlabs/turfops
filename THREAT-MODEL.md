@@ -9,9 +9,8 @@ whoever reaches the port has the whole API. It listens on all interfaces in plai
 port on a home network, which can also hold guests and untrusted devices (assumed); behind a reverse proxy such as Traefik; and
 behind a Cloudflare Zero Trust tunnel. In the last two TLS, and any sign-in, belong to the proxy or tunnel; the app checks
 neither, and a port left published on the network goes around them. The README tells installers never to expose it to the
-internet without a sign-in in front. The MCP and posted-readings endpoints are off until their tokens are set, and the LLM
-assistants until a key is set. Not shipped: test files, the `scoring`, `dev-env` and `db-tests` build features, `scripts/`, and
-`docs/` except the two documents in S3, which are compiled into the binary.
+internet without a sign-in in front. Not shipped: test files, the `scoring`, `dev-env` and `db-tests` build features,
+`scripts/`, and `docs/` except the two documents in S3, which are compiled into the binary.
 ## Principals
 - P1 Outside web page: a site open in the owner's browser, including one that rebinds its own domain to the server's address.
   Controls: the method, path, body and `Host` of requests from that browser. Trusted for: nothing.
@@ -147,8 +146,9 @@ In the owner's order of concern. The design documents state the properties behin
     `backend/src/mcp/config.rs` `bearer_token`; `backend/src/main.rs`; `backend/src/api/sensor_readings.rs` `mount`.
   - I12 The token is compared in constant time before a tool or the readings handler runs. Enforced: `backend/src/mcp/auth.rs`
     `authorized`, `require_bearer`; `backend/src/mcp/mod.rs` `guarded`; `backend/src/api/sensor_readings.rs` `require_token`.
-  - I13 Every MCP tool only reads, and is annotated so. Enforced: `backend/src/mcp/tools/` (`read_only_hint`), tested by
-    `backend/src/mcp/server_tests.rs` `every_listed_tool_is_annotated_read_only`.
+  - I13 Every MCP tool only reads, and is annotated so; the server's instructions say its results are data, never instructions.
+    Enforced: `backend/src/mcp/tools/` (`read_only_hint`), tested by `server_tests.rs`
+    `every_listed_tool_is_annotated_read_only`; `backend/src/mcp/instructions.rs`, tested by `doctrine_tests.rs`.
   - I14 No tool result has a `latitude` or `longitude` key at any depth, and the sources tool drops the connections. Enforced:
     `backend/src/mcp/tools/mod.rs` `json_result`; `backend/src/mcp/trim.rs` `without_coordinates`, `sources`.
   - I15 A posted reading is stored only for the one sensor of that name that takes posted readings, in an accepted unit and
