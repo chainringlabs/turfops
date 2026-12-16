@@ -15,6 +15,7 @@ mod sources;
 mod startup;
 #[cfg(feature = "db-tests")]
 mod startup_db;
+mod toolchains;
 
 // @spec DEPLOY-IMAGE-008
 #[test]

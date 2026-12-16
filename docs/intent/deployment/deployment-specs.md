@@ -118,7 +118,7 @@ Design: [deployment-design.md](deployment-design.md). Prefix `DEPLOY`. Facets: `
 
 ## CI, release and supply chain
 
-- [x] **DEPLOY-CI-001**: When code is pushed to `main` or a pull request targets `main`, CI shall run `cargo fmt --check`, `cargo clippy -- -D warnings` and `cargo test --features db-tests` (the PostgreSQL-backed tests once against a PostgreSQL 19 service and once against a PostgreSQL 18 service, each image pinned by digest) on the backend, and `npm ci` and `npm run lint` on the frontend (Node 26).
+- [x] **DEPLOY-CI-001**: When code is pushed to `main` or a pull request targets `main`, CI shall run `cargo fmt --check`, `cargo clippy -- -D warnings` and `cargo test --features db-tests` (the PostgreSQL-backed tests once against a PostgreSQL 19 service and once against a PostgreSQL 18 service, each image pinned by digest) on the backend, and `npm ci`, `npx tsc -b`, `npm run lint` and `npm test` on the frontend.
 - [x] **DEPLOY-CI-002**: When code is pushed to `main` or a pull request targets `main`, CI shall run the organization's shared supply-chain scan against `frontend/package-lock.json` and `backend/Cargo.lock`: frontend install with `--ignore-scripts`, `npm audit signatures`, a Socket scan of `./frontend`, and an OSV scan of both lockfiles.
 - [x] **DEPLOY-CI-003**: Where the `SOCKET_SECURITY_API_KEY` secret is absent (bot-authored pull requests), the supply-chain scan shall skip the Socket step and still run its other checks.
 - [x] **DEPLOY-CI-004**: When a pull request targets `main`, the image workflow shall build the Docker image (including the frontend production build) after the supply-chain scan passes, without pushing it.
@@ -138,3 +138,5 @@ Design: [deployment-design.md](deployment-design.md). Prefix `DEPLOY`. Facets: `
 - [x] **DEPLOY-CI-018**: If the Codex run fails or returns nothing, then the AI review workflow shall post no comment and leave an earlier run's comment unchanged.
 - [x] **DEPLOY-CI-019**: When a pull request receives a new commit while an AI review of it is running, the AI review workflow shall cancel the running review; each of its jobs shall stop after 20 minutes.
 - [x] **DEPLOY-CI-020**: The AI review workflow's jobs shall not be among the required checks on `main`.
+- [x] **DEPLOY-CI-021**: `mise.toml` at the repository root shall name one exact Node version, and the frontend job of `ci.yml` shall run on that version by reading the file.
+- [x] **DEPLOY-CI-022**: `rust-toolchain.toml` at the repository root shall name one exact Rust release with the `clippy` and `rustfmt` components, and the backend job of `ci.yml` shall run on that release by reading the file.
