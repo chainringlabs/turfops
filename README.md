@@ -460,8 +460,8 @@ RUST_LOG=info
 
 ### Prerequisites
 
-- Rust 1.88+
-- Node.js 20.19+ or 22.12+
+- Rust through [rustup](https://rustup.rs), which installs the release `rust-toolchain.toml` names
+- Node.js at the version `mise.toml` names; with [mise](https://mise.jdx.dev) active in your shell, `mise install` installs it
 - PostgreSQL 18 or 19 (or use `docker compose up db` for just the database)
 
 ### Backend
