@@ -1,6 +1,6 @@
 # @spec DEPLOY-IMAGE-001
 # Stage 1: Build frontend
-FROM node:26-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS frontend-build
+FROM node:26-alpine@sha256:df75aada7d777a1df91caffb68473c444bd6c9704280d878e6d66b4f638a58d3 AS frontend-build
 WORKDIR /app/frontend
 COPY frontend/package*.json frontend/.npmrc ./
 # @spec DEPLOY-IMAGE-010
