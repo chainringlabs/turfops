@@ -49,7 +49,12 @@ fn ci_runs_the_postgres_backed_tests_on_each_supported_major() {
     for gate in ["run: cargo fmt --check", "run: cargo clippy -- -D warnings"] {
         assert!(job.contains(gate), "{gate}");
     }
-    for gate in ["run: npm ci", "run: npm run lint", "node-version: 26"] {
+    for gate in [
+        "run: npm ci",
+        "run: npx tsc -b",
+        "run: npm run lint",
+        "run: npm test",
+    ] {
         assert!(CI.contains(gate), "{gate}");
     }
 
