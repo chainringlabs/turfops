@@ -3,11 +3,7 @@ import type { Basis } from "./sources";
 // Mirrors backend/src/models/disease.rs
 
 export type Disease =
-	| "BrownPatch"
-	| "DollarSpot"
-	| "PythiumBlight"
-	| "GrayLeafSpot"
-	| "RedThread";
+	"BrownPatch" | "DollarSpot" | "PythiumBlight" | "GrayLeafSpot" | "RedThread";
 
 export type RiskTier = "Low" | "Moderate" | "High" | "Severe";
 
@@ -48,11 +44,7 @@ export interface Methodology {
 }
 
 export type ManagementAction =
-	| "NoAction"
-	| "Monitor"
-	| "Cultural"
-	| "ApplyPreventative"
-	| "Protected";
+	"NoAction" | "Monitor" | "Cultural" | "ApplyPreventative" | "Protected";
 
 export type Efficacy = "Fair" | "Good" | "Excellent";
 

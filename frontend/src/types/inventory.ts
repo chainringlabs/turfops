@@ -13,11 +13,7 @@ export type ProductCategory =
 	| "Other";
 
 export type ProductForm =
-	| "Granular"
-	| "Liquid"
-	| "WaterSoluble"
-	| "Seed"
-	| "Other";
+	"Granular" | "Liquid" | "WaterSoluble" | "Seed" | "Other";
 
 export type StockStatus = "InStock" | "Low" | "Out";
 
