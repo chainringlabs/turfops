@@ -5,18 +5,12 @@
 export type Standing = "Measured" | "Estimated" | "NoSource";
 
 export type SourceKind =
-	| "Sensor"
-	| "Station"
-	| "Grid"
-	| "Analysis"
-	| "Estimate";
+	"Sensor" | "Station" | "Grid" | "Analysis" | "Estimate";
 
 export type BasisKind = "Sensor" | "Station" | "Estimate";
 
 export type ForecastProvider =
-	| "OpenMeteo"
-	| "NationalWeatherService"
-	| "OpenWeatherMap";
+	"OpenMeteo" | "NationalWeatherService" | "OpenWeatherMap";
 
 export type Direction = "Rising" | "Falling";
 

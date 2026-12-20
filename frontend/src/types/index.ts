@@ -35,12 +35,7 @@ export type GrassType =
 	| "Mixed";
 
 export type SoilType =
-	| "Clay"
-	| "Loam"
-	| "Sandy"
-	| "SiltLoam"
-	| "ClayLoam"
-	| "SandyLoam";
+	"Clay" | "Loam" | "Sandy" | "SiltLoam" | "ClayLoam" | "SandyLoam";
 
 export type IrrigationType = "InGround" | "Hose" | "None";
 
@@ -152,13 +147,7 @@ export function canTargetPlant(t: ApplicationType): boolean {
 // Plants / landscape maintenance
 
 export type PlantType =
-	| "Shrub"
-	| "Tree"
-	| "Perennial"
-	| "Annual"
-	| "Vine"
-	| "Groundcover"
-	| "Other";
+	"Shrub" | "Tree" | "Perennial" | "Annual" | "Vine" | "Groundcover" | "Other";
 
 export type TaskType =
 	| "Pruning"
@@ -282,9 +271,7 @@ export interface EnvironmentalReading {
 export type Trend = "Rising" | "Falling" | "Stable" | "Unknown";
 
 export type ForecastProvider =
-	| "OpenMeteo"
-	| "NationalWeatherService"
-	| "OpenWeatherMap";
+	"OpenMeteo" | "NationalWeatherService" | "OpenWeatherMap";
 
 export interface WeatherForecast {
 	fetched_at: string;
@@ -583,11 +570,7 @@ export interface DateWindow {
 export type WindowConfidence = "High" | "Medium" | "Low";
 
 export type ActivityStatus =
-	| "Upcoming"
-	| "Active"
-	| "Completed"
-	| "Skipped"
-	| "Missed";
+	"Upcoming" | "Active" | "Completed" | "Skipped" | "Missed";
 
 export interface ActivityDetails {
 	soil_temp_trigger: string | null;

@@ -12,10 +12,7 @@ export interface TestResult {
 }
 
 export type Suggestion =
-	| "Humidity"
-	| "SoilMoisture"
-	| "RainCounter"
-	| "RainAmount";
+	"Humidity" | "SoilMoisture" | "RainCounter" | "RainAmount";
 
 export interface EntityView {
 	entity_id: string;
