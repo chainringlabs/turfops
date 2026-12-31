@@ -46,7 +46,7 @@ fn trailing_mean(air: &DailyAir, day: NaiveDate, window: usize) -> Option<f64> {
             (sum + value, count + 1)
         });
     let needed = (MIN_COVERAGE * window as f64).ceil() as usize;
-    (count >= needed.max(1)).then(|| sum / count as f64)
+    (count >= needed.max(1)).then_some(sum / count as f64)
 }
 
 /// Ordinary least squares over `rows`, by Householder QR so that the strongly correlated
