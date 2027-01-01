@@ -42,7 +42,7 @@ RUN cargo build --release --locked
 # copied. It is the 3-day-delayed, signature-verified copy of
 # cgr.dev/chainguard/glibc-dynamic that chainringlabs/base-images publishes (`aged`).
 # @spec DEPLOY-TZ-002 (the image sets no TZ; the clock follows the lawn's location)
-FROM ghcr.io/chainringlabs/base/glibc-dynamic:aged@sha256:8d154854285799e1f29d173513103a977f92d5445dd67477cda6d81c63f6042d
+FROM ghcr.io/chainringlabs/base/glibc-dynamic:aged@sha256:2f24fad7f0c4ebec78c018db762824c9ba744d6f60f64b52915d323ed66253df
 
 WORKDIR /app
 
