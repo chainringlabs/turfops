@@ -47,7 +47,8 @@ fn holly(profile: i64) -> Plant {
 // @spec PLAN-MERGE-006
 #[sqlx::test(migrations = "src/db/migrations")]
 async fn plant_activities_are_appended_as_built_over_the_plant_log_range(pool: PgPool) {
-    let year = this_year() - 1;
+    // Asked in July of the year after the plan year: the January pruning is in the log.
+    let year = 2025;
     let profile = create_profile(&pool, "Front").await;
     let mut plant = holly(profile);
     plant.id = Some(plant_queries::create_plant(&pool, &plant).await.unwrap());
@@ -57,7 +58,7 @@ async fn plant_activities_are_appended_as_built_over_the_plant_log_range(pool: P
     pruned.plant_id = plant.id;
     queries::create_application(&pool, &pruned).await.unwrap();
 
-    let state = state(&pool, Fixed::NoWeather);
+    let state = state_on(&pool, Fixed::NoWeather, d(year + 1, 7, 20));
     settled_history(&state, year).await;
     let plan = get_plan(&state, Some(year)).await.unwrap();
     let overlay: Vec<_> = plan
