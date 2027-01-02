@@ -160,7 +160,20 @@ async fn the_disease_part_is_one_headline_per_disease(pool: PgPool) {
 // @spec MCP-SNAP-004
 #[sqlx::test(migrations = "src/db/migrations")]
 async fn the_nitrogen_part_is_this_years_totals_without_the_feedings(pool: PgPool) {
-    let (state, snap) = snapshot(pool).await;
+    // A feeding earlier in the year the stopped clock is in.
+    let lawn = lawn(&pool).await;
+    log(
+        &pool,
+        lawn,
+        ApplicationType::Fertilizer,
+        date("2026-05-10"),
+        "Spring feeding",
+    )
+    .await;
+    let state = lab_state(pool).await;
+    let reply = call_tool(&state, "lawn_snapshot", json!({})).await;
+    assert!(!reply.is_error);
+    let snap = reply.json();
     let budget = body(
         api::nitrogen_budget::get_nitrogen_budget(
             State(state.clone()),

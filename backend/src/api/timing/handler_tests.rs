@@ -1,6 +1,6 @@
 //! `GET /api/v1/timing-windows` against a real database and the weather record.
 
-use super::db_harness::{app_state, climate, forecast_body, lawn, ZONE};
+use super::db_harness::{app_state, app_state_on, climate, forecast_body, lawn, midsummer, ZONE};
 use super::*;
 use crate::models::weather_basis::BasisKind;
 use crate::test_support::stub_http;
@@ -20,6 +20,13 @@ async fn status_of(state: AppState) -> StatusCode {
 /// Six years and this year through yesterday.
 async fn six_years(pool: &PgPool) {
     climate(pool, 6, ZONE.today() - Duration::days(1)).await;
+}
+
+/// Six years and 2026 through July 19, with the state stopped on July 20.
+async fn six_years_in_midsummer(pool: &PgPool) -> AppState {
+    let clock = midsummer();
+    climate(pool, 6, clock.today() - Duration::days(1)).await;
+    app_state_on(pool, clock).await
 }
 
 // @spec TIME-ENG-041
@@ -72,11 +79,9 @@ fn keys(value: &serde_json::Value) -> Vec<&str> {
 // @spec TIME-ENG-040, TIME-ENG-044
 #[sqlx::test(migrations = "src/db/migrations")]
 async fn the_response_carries_windows_context_series_and_notes(pool: PgPool) {
-    six_years(&pool).await;
-    let Json(response) = get_timing_windows(State(app_state(&pool, None).await))
-        .await
-        .unwrap();
-    let today = ZONE.today();
+    let state = six_years_in_midsummer(&pool).await;
+    let today = state.clock.today();
+    let Json(response) = get_timing_windows(State(state)).await.unwrap();
     assert_eq!(response.today, today);
     assert_eq!(
         response.basis.soil.as_ref().map(|b| b.kind),
@@ -186,8 +191,7 @@ async fn table_counts(pool: &PgPool) -> Vec<(String, i64)> {
 // @spec TIME-ENG-038, SYNC-MEMO-001, SYNC-MEMO-002, TIME-ENG-046
 #[sqlx::test(migrations = "src/db/migrations")]
 async fn the_climate_record_is_memoized_in_memory_not_in_postgres(pool: PgPool) {
-    six_years(&pool).await;
-    let state = app_state(&pool, None).await;
+    let state = six_years_in_midsummer(&pool).await;
     let before = table_counts(&pool).await;
     let Json(first) = get_timing_windows(State(state.clone())).await.unwrap();
     assert_eq!(first.windows.len(), 5);

@@ -18,6 +18,15 @@ use sqlx::PgPool;
 
 pub(super) const ZONE: Clock = Clock::Zone(chrono_tz::America::New_York);
 
+/// Noon Eastern on July 20, 2026, stopped: for a test whose record must not straddle a
+/// new year, whatever day the suite runs on.
+pub(super) fn midsummer() -> Clock {
+    Clock::Frozen {
+        at: Utc.with_ymd_and_hms(2026, 7, 20, 16, 0, 0).unwrap(),
+        zone: chrono_tz::America::New_York,
+    }
+}
+
 /// The typical year (°F): peak 77 on Jul 19, trough 33 in mid-January.
 fn curve(day: NaiveDate) -> f64 {
     55.0 + 22.0 * (std::f64::consts::TAU * (f64::from(day.ordinal()) - 200.0) / 365.0).cos()
