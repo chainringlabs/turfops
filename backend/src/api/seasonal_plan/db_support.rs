@@ -34,6 +34,16 @@ pub(crate) fn state(pool: &PgPool, fixed: Fixed) -> AppState {
     AppState::new(pool.clone(), sync, None, false, clock())
 }
 
+/// App state on `pool` stopped at noon UTC on `day`, whose data sync answers with `fixed`.
+pub(crate) fn state_on(pool: &PgPool, fixed: Fixed, day: NaiveDate) -> AppState {
+    let clock = Clock::Frozen {
+        at: day.and_hms_opt(12, 0, 0).unwrap().and_utc(),
+        zone: chrono_tz::UTC,
+    };
+    let sync = DataSyncService::for_tests(pool.clone(), clock, fixed);
+    AppState::new(pool.clone(), sync, None, false, clock)
+}
+
 /// Three settled years (`plan_year` − 3 … − 1) of every threshold the 10 cm activities use,
 /// each on the same month and day every year, held as the record's crossings for `state`.
 pub(crate) async fn settled_history(state: &AppState, plan_year: i32) {

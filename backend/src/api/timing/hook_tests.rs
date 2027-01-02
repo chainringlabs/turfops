@@ -1,6 +1,6 @@
 //! The timing windows' hooks into the recommendation feed and the seasonal plan.
 
-use super::db_harness::{app_state, climate, forecast_body, lawn, ZONE};
+use super::db_harness::{app_state, app_state_on, climate, forecast_body, lawn, midsummer, ZONE};
 use super::*;
 use crate::models::seasonal_plan::ActivityStatus;
 use crate::models::timing::{WindowId, WindowState};
@@ -42,19 +42,20 @@ async fn an_unanswering_record_leaves_the_feed_as_the_rules_made_it(pool: PgPool
 // @spec TIME-PLAN-006
 #[sqlx::test(migrations = "src/db/migrations")]
 async fn without_an_answer_or_a_history_the_plan_keeps_its_own_activities(pool: PgPool) {
-    let year = ZONE.today().year();
-    let yesterday = ZONE.today() - Duration::days(1);
+    let clock = midsummer();
+    let year = clock.today().year();
+    let yesterday = clock.today() - Duration::days(1);
 
     // Only this year on record: no typical dates, so no activities.
     climate(&pool, 0, yesterday).await;
     let mut profile = lawn(&pool).await;
-    let state = app_state(&pool, None).await;
+    let state = app_state_on(&pool, clock).await;
     assert!(plan_activities(&state, &profile, year).await.is_none());
 
     // The record cannot answer once the lawn has no location.
     profile.location = None;
     queries::update_lawn_profile(&pool, &profile).await.unwrap();
-    let state = app_state(&pool, None).await;
+    let state = app_state_on(&pool, clock).await;
     assert!(plan_activities(&state, &profile, year).await.is_none());
 }
 
